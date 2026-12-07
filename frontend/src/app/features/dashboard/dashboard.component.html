@@ -1,0 +1,235 @@
+<div class="dashboard-intro">
+  <h1 class="page-title">HR Dashboard</h1>
+  <div class="date-filter">
+    <label class="form-label" for="dashboard-date">Attendance date</label>
+    <input
+      #dateInput
+      class="form-control"
+      id="dashboard-date"
+      type="date"
+      min="0001-01-01"
+      max="9999-12-31"
+      required
+      [value]="selectedDate()"
+      (change)="selectDate(dateInput)"
+    />
+  </div>
+</div>
+
+@let state = view();
+
+<p class="sr-only" role="status">
+  @if (state.kind === 'loading') {
+    Loading dashboard
+  } @else if (state.kind === 'ready') {
+    Dashboard updated
+  }
+</p>
+
+<div [attr.aria-busy]="state.kind === 'loading' ? 'true' : null">
+  @switch (state.kind) {
+    @case ('loading') {
+      <div class="metrics" aria-hidden="true">
+        @for (card of [1, 2, 3, 4]; track card) {
+          <div class="card skeleton-card">
+            <span class="skeleton skeleton-label"></span>
+            <span class="skeleton skeleton-value"></span>
+            <span class="skeleton skeleton-caption"></span>
+          </div>
+        }
+      </div>
+
+      <div class="card skeleton-panel" aria-hidden="true">
+        @for (row of [1, 2, 3, 4]; track row) {
+          <div class="skeleton-row">
+            <span class="skeleton skeleton-label"></span>
+            <span class="skeleton skeleton-bar"></span>
+          </div>
+        }
+      </div>
+    }
+    @case ('error') {
+      <div class="card error-state">
+        <div class="error-copy" role="alert">
+          <span class="error-icon"><app-icon name="alert-circle" [size]="21" /></span>
+          <div>
+            <h2>Dashboard unavailable</h2>
+            <p>{{ state.message }}</p>
+          </div>
+        </div>
+        <button class="button button--primary" type="button" (click)="retry()">
+          <app-icon name="refresh" />
+          Try again
+        </button>
+      </div>
+    }
+    @case ('ready') {
+      @let summary = state.summary;
+
+      <section class="metrics" aria-label="Key metrics">
+        <app-kpi-card
+          label="Active Headcount"
+          [value]="summary.activeEmployees"
+          [caption]="(summary.totalEmployees | number) + ' total employees'"
+          icon="users"
+        />
+        <app-kpi-card
+          label="Pending Leave Requests"
+          [value]="summary.pendingLeaveRequests"
+          [caption]="(summary.approvedLeavesThisMonth | number) + ' approved this month'"
+          icon="file-text"
+        />
+        <app-kpi-card
+          [label]="isToday() ? 'Today Present' : 'Present on selected date'"
+          [value]="summary.todayPresentCount"
+          [caption]="(summary.todayAttendanceCount | number) + ' attendance records'"
+          icon="calendar-check"
+        />
+        <app-kpi-card
+          label="Active Departments"
+          [value]="summary.activeDepartments"
+          [caption]="(summary.totalDepartments | number) + ' total departments'"
+          icon="building"
+        />
+      </section>
+
+      <section class="card headcount-panel" aria-labelledby="headcount-heading">
+        <div class="panel-header">
+          <h2 id="headcount-heading">Department headcount</h2>
+        </div>
+        @let rows = departmentRows();
+        @if (rows.length) {
+          <div
+            class="headcount-scroll"
+            [attr.tabindex]="rows.length > 5 ? 0 : null"
+            [attr.role]="rows.length > 5 ? 'region' : null"
+            [attr.aria-label]="rows.length > 5 ? 'Department headcount table' : null"
+          >
+            <table class="headcount-table">
+              <caption class="sr-only">
+                Active employees by department
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Department</th>
+                  <th scope="col">Active employees</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (department of rows; track department.departmentId) {
+                  <tr>
+                    <th scope="row">
+                      <span class="row-title">{{ department.departmentName }}</span>
+                      <span class="row-meta mono">{{ department.departmentCode }}</span>
+                    </th>
+                    <td>
+                      <div class="headcount">
+                        <span class="headcount-track" aria-hidden="true">
+                          <span class="headcount-fill" [style.width.%]="department.barWidth"></span>
+                        </span>
+                        <span class="headcount-value">{{
+                          department.activeEmployees | number
+                        }}</span>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="empty-state">
+            <app-icon name="building" /> No department headcounts available.
+          </p>
+        }
+      </section>
+
+      <div class="previews">
+        <section class="card" aria-labelledby="leaves-heading">
+          <div class="panel-header">
+            <h2 id="leaves-heading">Pending leave queue</h2>
+            <a
+              class="panel-link"
+              routerLink="/leave-requests"
+              [queryParams]="{ status: 'PENDING' }"
+            >
+              View requests <app-icon name="arrow-right" [size]="15" />
+            </a>
+          </div>
+          @if (summary.recentPendingLeaves.length) {
+            <ul class="preview-list" role="list">
+              @for (
+                request of summary.recentPendingLeaves.slice(0, 4);
+                track request.leaveRequestId
+              ) {
+                <li class="preview-row">
+                  <div>
+                    <span class="row-title">{{ request.employeeName }}</span>
+                    <span class="row-meta tabular">
+                      {{ request.leaveName }} ·
+                      <time [attr.datetime]="request.fromDate">{{
+                        request.fromDate | date: 'MMM d'
+                      }}</time>
+                      @if (request.fromDate !== request.toDate) {
+                        –
+                        <time [attr.datetime]="request.toDate">{{
+                          request.toDate | date: 'MMM d'
+                        }}</time>
+                      }
+                    </span>
+                  </div>
+                  <span class="preview-detail tabular">
+                    {{ request.totalDays | number }} {{ request.totalDays === 1 ? 'day' : 'days' }}
+                  </span>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="empty-state"><app-icon name="inbox" /> No pending leave requests.</p>
+          }
+        </section>
+
+        <section class="card" aria-labelledby="attendance-heading">
+          <div class="panel-header">
+            <div>
+              <h2 id="attendance-heading">
+                {{ isToday() ? 'Today’s attendance' : 'Attendance summary' }}
+              </h2>
+              @if (summary.todayAttendanceCount) {
+                <p class="row-meta tabular">
+                  {{ summary.todayAbsentCount | number }} absent ·
+                  {{ summary.todayOnLeaveCount | number }} on leave
+                </p>
+              }
+            </div>
+            <a class="panel-link" routerLink="/attendance" [queryParams]="{ date: selectedDate() }">
+              View attendance <app-icon name="arrow-right" [size]="15" />
+            </a>
+          </div>
+          @if (summary.recentAttendance.length) {
+            <ul class="preview-list" role="list">
+              @for (record of summary.recentAttendance.slice(0, 4); track record.attendanceId) {
+                <li class="preview-row">
+                  <div>
+                    <span class="row-title">{{ record.employeeName }}</span>
+                    <span class="row-meta">
+                      <span class="mono">{{ record.employeeCode }}</span>
+                      @if (record.checkIn; as checkIn) {
+                        · In <time [attr.datetime]="checkIn">{{ checkIn.slice(0, 5) }}</time>
+                      }
+                    </span>
+                  </div>
+                  <app-status-badge [status]="record.attendanceStatus" />
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="empty-state">
+              <app-icon name="calendar" /> No attendance records for this date.
+            </p>
+          }
+        </section>
+      </div>
+    }
+  }
+</div>

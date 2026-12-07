@@ -1,0 +1,251 @@
+:host {
+  --sidebar-width: 242px;
+  --header-height: 64px;
+  --page-inset: clamp(18px, 3.1vw, 44px);
+  --content-width: 1344px;
+  display: block;
+}
+
+.shell {
+  display: grid;
+  min-height: 100dvh;
+}
+
+.shell-main {
+  min-width: 0;
+}
+
+.sidebar {
+  display: none;
+  position: sticky;
+  top: 0;
+  flex-direction: column;
+  height: 100dvh;
+  padding: 24px 16px 12px;
+  overflow-y: auto;
+  border-inline-end: 1px solid var(--color-border);
+}
+
+.sidebar,
+.shell-header,
+.mobile-drawer {
+  background: var(--color-frosted);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 11px;
+  margin: 0 8px;
+  border-radius: var(--radius-control);
+  text-decoration: none;
+}
+
+.brand-mark {
+  display: grid;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 11px;
+  color: var(--color-white);
+  background: var(--color-ink);
+}
+
+.brand-name,
+.brand-context {
+  display: block;
+}
+.brand-name {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.brand-context {
+  color: var(--color-secondary);
+  font-size: 0.75rem;
+}
+
+.navigation {
+  display: grid;
+  gap: 4px;
+  margin-block: 36px 24px;
+}
+
+.navigation-label {
+  margin: 0 12px 6px;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.025em;
+}
+
+.navigation a {
+  display: flex;
+  min-height: 43px;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 12px;
+  border-radius: var(--radius-control);
+  color: var(--color-secondary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    background-color var(--transition-duration),
+    color var(--transition-duration);
+}
+
+.navigation a:hover {
+  color: var(--color-ink);
+  background: var(--color-surface);
+}
+.navigation a.active {
+  color: var(--color-white);
+  background: var(--color-ink);
+}
+
+.sidebar-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  margin-top: auto;
+  padding: 12px 4px 0 8px;
+  border-top: 1px solid var(--color-border);
+}
+
+.health {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-secondary);
+  font-size: 0.8125rem;
+  font-weight: 550;
+}
+
+.health-refresh {
+  color: var(--color-secondary);
+}
+
+.shell-header {
+  position: sticky;
+  z-index: 10;
+  top: 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.header-content,
+main {
+  width: 100%;
+  max-width: var(--content-width);
+  margin-inline: auto;
+  padding-inline: var(--page-inset);
+}
+
+.header-content {
+  display: flex;
+  min-height: var(--header-height);
+  align-items: center;
+  gap: 12px;
+}
+
+.menu-toggle {
+  width: 44px;
+  height: 44px;
+  margin-inline-start: -8px;
+}
+
+.page-location {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--color-secondary);
+  font-size: 0.8125rem;
+}
+
+.location-current {
+  color: var(--color-ink);
+  font-weight: 650;
+}
+
+main {
+  padding-block: clamp(24px, 3vw, 42px) 48px;
+  scroll-margin-top: var(--header-height);
+}
+
+main:focus-visible {
+  outline-offset: -3px;
+}
+
+.skip-link {
+  position: fixed;
+  z-index: 40;
+  top: 12px;
+  left: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-control);
+  color: var(--color-white);
+  background: var(--color-ink);
+  transform: translateY(calc(-100% - 20px));
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+.mobile-drawer {
+  inset: 0 auto 0 0;
+  width: min(306px, calc(100% - 40px));
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-inline-end: 1px solid var(--color-border);
+  color: var(--color-ink);
+}
+
+.mobile-drawer::backdrop {
+  background: rgb(0 0 0 / 30%);
+}
+
+.drawer-content {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  padding: 16px 16px max(12px, env(safe-area-inset-bottom));
+}
+
+.drawer-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.drawer-heading .brand {
+  align-self: center;
+}
+.drawer-content .navigation {
+  margin-top: 24px;
+}
+.close-drawer {
+  width: 44px;
+  height: 44px;
+}
+
+@media (min-width: 1024px) {
+  .shell {
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  }
+  .sidebar {
+    display: flex;
+  }
+  .menu-toggle {
+    display: none;
+  }
+}
