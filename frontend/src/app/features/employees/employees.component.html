@@ -1,0 +1,378 @@
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Employees</h1>
+    <p class="page-subtitle">Manage your people directory, status, and leave overview.</p>
+  </div>
+  <button class="button button--primary" type="button" (click)="openCreate()">
+    <app-icon name="plus" [size]="17" />
+    Add employee
+  </button>
+</div>
+
+@if (deleteConflict(); as message) {
+  <div class="notice" role="alert">
+    <app-icon name="alert-circle" [size]="19" />
+    <div class="notice-copy">
+      <strong>Employee could not be deleted</strong>
+      <p>{{ message }}</p>
+    </div>
+    <button class="button button--secondary" type="button" (click)="deactivateConflict()">
+      <app-icon name="pause-circle" [size]="16" />
+      Deactivate instead
+    </button>
+    <button class="icon-button" type="button" aria-label="Dismiss message" (click)="dismissConflict()">
+      <app-icon name="x" [size]="17" />
+    </button>
+  </div>
+}
+
+<section class="card toolbar" aria-label="Employee filters">
+  <label class="search-field">
+    <span class="sr-only">Search employees</span>
+    <app-icon name="search" [size]="17" />
+    <input
+      class="form-control"
+      type="search"
+      placeholder="Search code, name, email"
+      autocomplete="off"
+      [value]="searchTerm()"
+      (input)="setSearch($event)"
+    />
+  </label>
+  <label class="filter-field">
+    <span class="form-label">Department</span>
+    <select class="form-control" [value]="departmentId() ?? ''" (change)="setDepartment($event)">
+      <option value="">All departments</option>
+      @for (department of departments(); track department.departmentId) {
+        <option [value]="department.departmentId">{{ department.departmentName }}</option>
+      }
+    </select>
+  </label>
+  <label class="filter-field">
+    <span class="form-label">Status</span>
+    <select class="form-control" [value]="statusFilter()" (change)="setStatus($event)">
+      <option value="">All</option>
+      <option value="ACTIVE">Active</option>
+      <option value="INACTIVE">Inactive</option>
+    </select>
+  </label>
+  <button class="button button--secondary reset-button" type="button" (click)="clearFilters()">
+    <app-icon name="refresh" [size]="16" />
+    Reset
+  </button>
+</section>
+
+@let state = employeesState();
+<section class="card directory" [attr.aria-busy]="state.kind === 'loading' ? 'true' : null">
+  <div class="panel-heading">
+    <div>
+      <h2>People directory</h2>
+      <p class="meta">{{ employeeCount() | number }} {{ employeeCount() === 1 ? 'employee' : 'employees' }}</p>
+    </div>
+    @if (state.kind === 'ready' && state.employees.length) {
+      <span class="count-pill">{{ state.employees.length | number }} shown</span>
+    }
+  </div>
+
+  @switch (state.kind) {
+    @case ('loading') {
+      <div class="skeleton-list" aria-hidden="true">
+        @for (row of [1, 2, 3, 4, 5]; track row) {
+          <div class="skeleton-row">
+            <span class="skeleton wide"></span>
+            <span class="skeleton medium"></span>
+            <span class="skeleton short"></span>
+          </div>
+        }
+      </div>
+    }
+    @case ('error') {
+      <div class="inline-error" role="alert">
+        <app-icon name="alert-circle" [size]="20" />
+        <div><strong>Directory unavailable</strong><p>{{ state.message }}</p></div>
+        <button class="button button--secondary" type="button" (click)="retry()">Try again</button>
+      </div>
+    }
+    @case ('ready') {
+      @if (state.employees.length) {
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Code</th>
+                <th scope="col">Name</th>
+                <th scope="col">Department</th>
+                <th scope="col">Designation</th>
+                <th scope="col">Joined</th>
+                <th scope="col">Status</th>
+                <th scope="col" class="actions-col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (employee of state.employees; track employee.employeeId) {
+                <tr>
+                  <td><span class="mono code">{{ employee.employeeCode }}</span></td>
+                  <td>
+                    <button class="name-link" type="button" (click)="openDetail(employee)">
+                      {{ employee.firstName }} {{ employee.lastName }}
+                    </button>
+                    <span class="row-meta">{{ employee.email }}</span>
+                  </td>
+                  <td>{{ employee.departmentName }}</td>
+                  <td>{{ employee.designation }}</td>
+                  <td class="tabular">{{ employee.joiningDate | date: 'MMM d, y' }}</td>
+                  <td><app-status-badge [status]="employee.status" /></td>
+                  <td>
+                    <div class="row-actions">
+                      <button class="icon-button" type="button" title="View summary" aria-label="View employee summary" (click)="openDetail(employee)">
+                        <app-icon name="eye" [size]="17" />
+                      </button>
+                      <button class="icon-button" type="button" title="Edit employee" aria-label="Edit employee" (click)="openEdit(employee)">
+                        <app-icon name="edit" [size]="17" />
+                      </button>
+                      <button
+                        class="icon-button"
+                        type="button"
+                        [title]="employee.status === 'ACTIVE' ? 'Deactivate employee' : 'Activate employee'"
+                        [attr.aria-label]="employee.status === 'ACTIVE' ? 'Deactivate employee' : 'Activate employee'"
+                        [disabled]="statusBusyId() !== null"
+                        (click)="toggleStatus(employee)"
+                      >
+                        <app-icon [name]="employee.status === 'ACTIVE' ? 'pause-circle' : 'check-circle'" [size]="17" />
+                      </button>
+                      <button class="icon-button danger-hover" type="button" title="Delete employee" aria-label="Delete employee" (click)="askDelete(employee)">
+                        <app-icon name="trash" [size]="17" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="empty-state">
+          <app-icon name="inbox" [size]="21" />
+          <div><strong>No employees found</strong><p>Adjust the filters or add the first employee.</p></div>
+        </div>
+      }
+    }
+  }
+</section>
+
+@if (detailEmployee(); as employee) {
+  <div class="drawer-layer" (click)="closeDetail()">
+    <aside class="drawer detail-drawer" role="dialog" aria-modal="true" aria-labelledby="employee-detail-title" (click)="$event.stopPropagation()">
+      <header class="drawer-head">
+        <div>
+          <p class="eyebrow">Employee profile</p>
+          <h2 id="employee-detail-title">{{ employee.firstName }} {{ employee.lastName }}</h2>
+          <p class="meta"><span class="mono">{{ employee.employeeCode }}</span> · {{ employee.departmentName }}</p>
+        </div>
+        <button class="icon-button" type="button" aria-label="Close employee details" (click)="closeDetail()">
+          <app-icon name="x" [size]="19" />
+        </button>
+      </header>
+
+      <div class="drawer-body">
+        <section class="profile-card">
+          <div class="profile-top">
+            <div>
+              <p class="label">Status</p>
+              <app-status-badge [status]="employee.status" />
+            </div>
+            <button class="button button--secondary" type="button" [disabled]="statusBusyId() !== null" (click)="toggleStatus(employee)">
+              <app-icon [name]="employee.status === 'ACTIVE' ? 'pause-circle' : 'check-circle'" [size]="16" />
+              {{ employee.status === 'ACTIVE' ? 'Deactivate' : 'Activate' }}
+            </button>
+          </div>
+          <dl class="detail-grid">
+            <div><dt>Email</dt><dd>{{ employee.email }}</dd></div>
+            <div><dt>Phone</dt><dd>{{ employee.phone || 'Not provided' }}</dd></div>
+            <div><dt>Designation</dt><dd>{{ employee.designation }}</dd></div>
+            <div><dt>Department</dt><dd>{{ employee.departmentName }} <span class="mono muted">{{ employee.departmentCode }}</span></dd></div>
+            <div><dt>Joined</dt><dd class="tabular">{{ employee.joiningDate | date: 'MMMM d, y' }}</dd></div>
+          </dl>
+        </section>
+
+        <div class="month-nav">
+          <button class="icon-button" type="button" aria-label="Previous month" (click)="moveMonth(-1)"><app-icon name="chevron-left" [size]="18" /></button>
+          <div><p class="label">Monthly overview</p><strong>{{ monthLabel() }}</strong></div>
+          <button class="icon-button" type="button" aria-label="Next month" (click)="moveMonth(1)"><app-icon name="chevron-right" [size]="18" /></button>
+        </div>
+
+        @let detail = detailState();
+        @switch (detail.kind) {
+          @case ('loading') {
+            <div class="summary-loading" aria-label="Loading employee summary">
+              <span class="skeleton block"></span><span class="skeleton block"></span><span class="skeleton block"></span>
+            </div>
+          }
+          @case ('error') {
+            <div class="inline-error" role="alert">
+              <app-icon name="alert-circle" [size]="19" />
+              <div><strong>Summary unavailable</strong><p>{{ detail.message }}</p></div>
+              <button class="button button--secondary" type="button" (click)="loadDetail()">Retry</button>
+            </div>
+          }
+          @case ('ready') {
+            @let summary = detail.summary;
+            <section class="summary-section">
+              <h3>Leave balances</h3>
+              @if (summary.leaveBalances.length) {
+                <div class="balance-grid">
+                  @for (balance of summary.leaveBalances; track balance.leaveTypeId) {
+                    <div class="balance-card">
+                      <div class="balance-top"><span>{{ balance.leaveName }}</span><span class="mono muted">{{ balance.leaveCode }}</span></div>
+                      <p class="balance-value">{{ balance.remainingDays | number }}<span> / {{ balance.annualQuota | number }} days left</span></p>
+                      <div class="meter" aria-hidden="true"><span [style.width.%]="balancePercent(balance)"></span></div>
+                      <p class="meta">{{ balance.usedDays | number }} used</p>
+                    </div>
+                  }
+                </div>
+              } @else {
+                <p class="empty-line">No leave types configured.</p>
+              }
+            </section>
+
+            <section class="summary-section">
+              <h3>Attendance this month</h3>
+              <div class="totals-grid">
+                <div><span>Present</span><strong>{{ summary.attendanceTotals.present | number }}</strong></div>
+                <div><span>Absent</span><strong>{{ summary.attendanceTotals.absent | number }}</strong></div>
+                <div><span>Half day</span><strong>{{ summary.attendanceTotals.halfDay | number }}</strong></div>
+                <div><span>On leave</span><strong>{{ summary.attendanceTotals.onLeave | number }}</strong></div>
+                <div><span>Late</span><strong>{{ summary.attendanceTotals.late | number }}</strong></div>
+                <div><span>Total marked</span><strong>{{ summary.attendanceTotals.totalRecords | number }}</strong></div>
+              </div>
+              @if (summary.monthlyAttendance.length) {
+                <ul class="compact-list" role="list">
+                  @for (record of summary.monthlyAttendance.slice(0, 6); track record.attendanceId) {
+                    <li>
+                      <div><strong class="tabular">{{ record.attendanceDate | date: 'MMM d' }}</strong><span class="meta">{{ record.checkIn?.slice(0, 5) || '—' }} – {{ record.checkOut?.slice(0, 5) || '—' }}</span></div>
+                      <app-status-badge [status]="record.attendanceStatus" />
+                    </li>
+                  }
+                </ul>
+              }
+            </section>
+
+            <section class="summary-section">
+              <h3>Recent leave requests</h3>
+              @if (summary.recentLeaves.length) {
+                <ul class="compact-list" role="list">
+                  @for (leave of summary.recentLeaves.slice(0, 6); track leave.leaveRequestId) {
+                    <li>
+                      <div>
+                        <strong>{{ leave.leaveName }}</strong>
+                        <span class="meta tabular">{{ leave.fromDate | date: 'MMM d' }} – {{ leave.toDate | date: 'MMM d, y' }} · {{ leave.totalDays }} {{ leave.totalDays === 1 ? 'day' : 'days' }}</span>
+                      </div>
+                      <app-status-badge [status]="leave.status" />
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="empty-line">No recent leave requests.</p>
+              }
+            </section>
+          }
+        }
+      </div>
+    </aside>
+  </div>
+}
+
+@if (formOpen()) {
+  <div class="drawer-layer" (click)="closeForm()">
+    <aside class="drawer form-drawer" role="dialog" aria-modal="true" aria-labelledby="employee-form-title" (click)="$event.stopPropagation()">
+      <header class="drawer-head">
+        <div>
+          <p class="eyebrow">Directory record</p>
+          <h2 id="employee-form-title">{{ formTitle() }}</h2>
+          <p class="meta">Fields marked with an asterisk are required.</p>
+        </div>
+        <button class="icon-button" type="button" aria-label="Close employee form" [disabled]="formBusy()" (click)="closeForm()">
+          <app-icon name="x" [size]="19" />
+        </button>
+      </header>
+
+      <form class="drawer-body form-body" [formGroup]="employeeForm" (ngSubmit)="submitEmployee()" novalidate>
+        <app-error-summary [errors]="formErrors()" />
+
+        <div class="form-grid">
+          <div>
+            <label class="form-label" for="employee-employeeCode">Employee code *</label>
+            <input class="form-control mono" id="employee-employeeCode" formControlName="employeeCode" maxlength="20" autocomplete="off" />
+            <app-field-error [control]="employeeForm.controls.employeeCode" label="Employee code" [serverError]="serverError('employeeCode')" />
+          </div>
+          <div>
+            <label class="form-label" for="employee-designation">Designation *</label>
+            <input class="form-control" id="employee-designation" formControlName="designation" maxlength="100" />
+            <app-field-error [control]="employeeForm.controls.designation" label="Designation" [serverError]="serverError('designation')" />
+          </div>
+          <div>
+            <label class="form-label" for="employee-firstName">First name *</label>
+            <input class="form-control" id="employee-firstName" formControlName="firstName" maxlength="60" autocomplete="given-name" />
+            <app-field-error [control]="employeeForm.controls.firstName" label="First name" [serverError]="serverError('firstName')" />
+          </div>
+          <div>
+            <label class="form-label" for="employee-lastName">Last name *</label>
+            <input class="form-control" id="employee-lastName" formControlName="lastName" maxlength="60" autocomplete="family-name" />
+            <app-field-error [control]="employeeForm.controls.lastName" label="Last name" [serverError]="serverError('lastName')" />
+          </div>
+          <div>
+            <label class="form-label" for="employee-email">Email *</label>
+            <input class="form-control" id="employee-email" type="email" formControlName="email" maxlength="120" autocomplete="email" />
+            <app-field-error [control]="employeeForm.controls.email" label="Email" [serverError]="serverError('email')" />
+          </div>
+          <div>
+            <label class="form-label" for="employee-phone">Phone</label>
+            <input class="form-control" id="employee-phone" type="tel" formControlName="phone" maxlength="25" autocomplete="tel" />
+            <app-field-error [control]="employeeForm.controls.phone" label="Phone" [serverError]="serverError('phone')" />
+          </div>
+          <div>
+            <label class="form-label" for="employee-joiningDate">Joining date *</label>
+            <input class="form-control tabular" id="employee-joiningDate" type="date" formControlName="joiningDate" />
+            <app-field-error [control]="employeeForm.controls.joiningDate" label="Joining date" [serverError]="serverError('joiningDate')" />
+          </div>
+          <div>
+            <label class="form-label" for="employee-departmentId">Department *</label>
+            <select class="form-control" id="employee-departmentId" formControlName="departmentId">
+              <option [ngValue]="0">Select department</option>
+              @for (department of departments(); track department.departmentId) {
+                <option [ngValue]="department.departmentId">{{ department.departmentName }}</option>
+              }
+            </select>
+            <app-field-error [control]="employeeForm.controls.departmentId" label="Department" [serverError]="serverError('departmentId')" />
+          </div>
+          <div>
+            <label class="form-label" for="employee-status">Status *</label>
+            <select class="form-control" id="employee-status" formControlName="status">
+              <option value="ACTIVE">Active</option>
+              <option value="INACTIVE">Inactive</option>
+            </select>
+            <app-field-error [control]="employeeForm.controls.status" label="Status" [serverError]="serverError('status')" />
+          </div>
+        </div>
+
+        <footer class="form-actions">
+          <button class="button button--secondary" type="button" [disabled]="formBusy()" (click)="closeForm()">Cancel</button>
+          <button class="button button--primary" type="submit" [disabled]="formBusy()">
+            <app-icon name="check" [size]="16" />
+            {{ formBusy() ? 'Saving…' : editingEmployee() ? 'Save changes' : 'Create employee' }}
+          </button>
+        </footer>
+      </form>
+    </aside>
+  </div>
+}
+
+<app-confirm-dialog
+  title="Delete employee"
+  message="Permanently delete this employee? This cannot be undone."
+  confirmLabel="Delete employee"
+  [open]="deleteTarget() !== null"
+  [busy]="deleteBusy()"
+  (confirm)="confirmDelete()"
+  (cancel)="closeDelete()"
+/>

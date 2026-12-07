@@ -1,0 +1,320 @@
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Leave Requests</h1>
+    <p class="page-subtitle">Review pending requests and keep a complete leave history.</p>
+  </div>
+  <button class="button button--primary" type="button" (click)="openCreate()">
+    <app-icon name="plus" [size]="17" />
+    New request
+  </button>
+</div>
+
+<div class="segmented" role="tablist" aria-label="Leave request views">
+  <button
+    class="segment"
+    type="button"
+    role="tab"
+    [class.active]="activeTab() === 'queue'"
+    [attr.aria-selected]="activeTab() === 'queue'"
+    (click)="setTab('queue')"
+  >
+    <app-icon name="inbox" [size]="16" />
+    Review Queue
+  </button>
+  <button
+    class="segment"
+    type="button"
+    role="tab"
+    [class.active]="activeTab() === 'history'"
+    [attr.aria-selected]="activeTab() === 'history'"
+    (click)="setTab('history')"
+  >
+    <app-icon name="file-text" [size]="16" />
+    All History
+  </button>
+</div>
+
+<section class="card toolbar" aria-label="Leave request filters">
+  <label class="filter-field">
+    <span class="form-label">Employee</span>
+    <select class="form-control" [value]="query().employeeId ?? ''" (change)="setEmployeeFilter($event)">
+      <option value="">All employees</option>
+      @for (employee of employees(); track employee.employeeId) {
+        <option [value]="employee.employeeId">{{ employee.firstName }} {{ employee.lastName }} · {{ employee.employeeCode }}</option>
+      }
+    </select>
+  </label>
+  <label class="filter-field">
+    <span class="form-label">Status</span>
+    <select
+      class="form-control"
+      [value]="activeTab() === 'queue' ? 'PENDING' : query().status"
+      [disabled]="activeTab() === 'queue'"
+      (change)="setStatusFilter($event)"
+    >
+      <option value="">All statuses</option>
+      <option value="PENDING">Pending</option>
+      <option value="APPROVED">Approved</option>
+      <option value="REJECTED">Rejected</option>
+      <option value="CANCELLED">Cancelled</option>
+    </select>
+  </label>
+  <label class="filter-field">
+    <span class="form-label">Leave type</span>
+    <select class="form-control" [value]="query().leaveTypeId ?? ''" (change)="setLeaveTypeFilter($event)">
+      <option value="">All leave types</option>
+      @for (type of leaveTypes(); track type.leaveTypeId) {
+        <option [value]="type.leaveTypeId">{{ type.leaveName }}</option>
+      }
+    </select>
+  </label>
+  <button class="button button--secondary reset-button" type="button" (click)="clearFilters()">
+    <app-icon name="refresh" [size]="16" />
+    Reset
+  </button>
+</section>
+
+@let state = requestsState();
+<section class="card request-panel" [attr.aria-busy]="state.kind === 'loading' ? 'true' : null">
+  <div class="panel-heading">
+    <div>
+      <h2>{{ activeTab() === 'queue' ? 'Pending review' : 'All leave requests' }}</h2>
+      <p class="meta">{{ requestCount() | number }} {{ requestCount() === 1 ? 'request' : 'requests' }}</p>
+    </div>
+    @if (activeTab() === 'queue') {
+      <span class="queue-note"><app-icon name="clock" [size]="14" /> Awaiting decision</span>
+    }
+  </div>
+
+  @switch (state.kind) {
+    @case ('loading') {
+      <div class="skeleton-list" aria-hidden="true">
+        @for (row of [1, 2, 3, 4, 5]; track row) {
+          <div class="skeleton-row">
+            <span class="skeleton wide"></span><span class="skeleton medium"></span><span class="skeleton short"></span>
+          </div>
+        }
+      </div>
+    }
+    @case ('error') {
+      <div class="inline-error" role="alert">
+        <app-icon name="alert-circle" [size]="20" />
+        <div><strong>Requests unavailable</strong><p>{{ state.message }}</p></div>
+        <button class="button button--secondary" type="button" (click)="retry()">Try again</button>
+      </div>
+    }
+    @case ('ready') {
+      @if (state.requests.length) {
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Employee</th>
+                <th scope="col">Leave type</th>
+                <th scope="col">Dates</th>
+                <th scope="col">Days</th>
+                <th scope="col">Reason</th>
+                <th scope="col">Status</th>
+                <th scope="col">Reviewed</th>
+                <th scope="col" class="actions-col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (request of state.requests; track request.leaveRequestId) {
+                <tr>
+                  <td>
+                    <span class="primary-cell">{{ request.employeeName }}</span>
+                    <span class="row-meta"><span class="mono">{{ request.employeeCode }}</span> · {{ request.departmentName }}</span>
+                  </td>
+                  <td><span class="leave-name">{{ request.leaveName }}</span><span class="row-meta mono">{{ request.leaveCode }}</span></td>
+                  <td class="date-cell tabular">
+                    <span>{{ request.fromDate | date: 'MMM d, y' }}</span>
+                    @if (request.fromDate !== request.toDate) {
+                      <span class="date-arrow">–</span>
+                      <span>{{ request.toDate | date: 'MMM d, y' }}</span>
+                    }
+                  </td>
+                  <td class="tabular days-cell">{{ request.totalDays | number }}</td>
+                  <td><span class="reason" [title]="request.reason">{{ request.reason }}</span></td>
+                  <td><app-status-badge [status]="request.status" /></td>
+                  <td>
+                    @if (request.reviewedBy) {
+                      <span class="reviewer">{{ request.reviewedBy }}</span>
+                      @if (request.reviewRemarks) {
+                        <span class="row-meta remarks">{{ request.reviewRemarks }}</span>
+                      }
+                    } @else {
+                      <span class="muted">—</span>
+                    }
+                  </td>
+                  <td>
+                    <div class="row-actions">
+                      @if (request.status === 'PENDING') {
+                        <button class="icon-button" type="button" title="Edit request" aria-label="Edit leave request" (click)="openEdit(request)"><app-icon name="edit" [size]="17" /></button>
+                        <button class="icon-button approve" type="button" title="Approve request" aria-label="Approve leave request" (click)="openReview(request, 'APPROVE')"><app-icon name="check" [size]="17" /></button>
+                        <button class="icon-button reject" type="button" title="Reject request" aria-label="Reject leave request" (click)="openReview(request, 'REJECT')"><app-icon name="x" [size]="17" /></button>
+                      }
+                      @if (request.status === 'PENDING' || request.status === 'APPROVED') {
+                        <button class="icon-button" type="button" title="Cancel request" aria-label="Cancel leave request" (click)="openReview(request, 'CANCEL')"><app-icon name="minus-circle" [size]="17" /></button>
+                      }
+                      @if (request.status === 'PENDING' || request.status === 'CANCELLED') {
+                        <button class="icon-button danger-hover" type="button" title="Delete request" aria-label="Delete leave request" (click)="askDelete(request)"><app-icon name="trash" [size]="17" /></button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="empty-state">
+          <app-icon [name]="activeTab() === 'queue' ? 'check-circle' : 'inbox'" [size]="22" />
+          <div>
+            <strong>{{ activeTab() === 'queue' ? 'The review queue is clear' : 'No leave requests found' }}</strong>
+            <p>{{ activeTab() === 'queue' ? 'New pending requests will appear here.' : 'Adjust the filters or create a new request.' }}</p>
+          </div>
+        </div>
+      }
+    }
+  }
+</section>
+
+@if (formOpen()) {
+  <div class="drawer-layer" (click)="closeForm()">
+    <aside class="drawer form-drawer" role="dialog" aria-modal="true" aria-labelledby="leave-form-title" (click)="$event.stopPropagation()">
+      <header class="drawer-head">
+        <div>
+          <p class="eyebrow">Leave workflow</p>
+          <h2 id="leave-form-title">{{ formTitle() }}</h2>
+          <p class="meta">Dates are inclusive. The server revalidates quota and overlaps.</p>
+        </div>
+        <button class="icon-button" type="button" aria-label="Close leave request form" [disabled]="formBusy()" (click)="closeForm()"><app-icon name="x" [size]="19" /></button>
+      </header>
+
+      <form class="drawer-body form-body" [formGroup]="requestForm" (ngSubmit)="submitRequest()" novalidate>
+        <app-error-summary [errors]="formErrors()" />
+
+        <div class="form-grid">
+          <div class="span-2">
+            <label class="form-label" for="leave-employeeId">Employee *</label>
+            <select class="form-control" id="leave-employeeId" formControlName="employeeId">
+              <option [ngValue]="0">Select active employee</option>
+              @for (employee of employeeOptions(); track employee.employeeId) {
+                <option [ngValue]="employee.employeeId">{{ employee.firstName }} {{ employee.lastName }} · {{ employee.employeeCode }}</option>
+              }
+            </select>
+            @if (editingRequest()) {
+              <p class="field-hint">Employee cannot be changed while editing.</p>
+            }
+            <app-field-error [control]="requestForm.controls.employeeId" label="Employee" [serverError]="serverError('employeeId')" />
+          </div>
+          <div class="span-2">
+            <label class="form-label" for="leave-leaveTypeId">Leave type *</label>
+            <select class="form-control" id="leave-leaveTypeId" formControlName="leaveTypeId">
+              <option [ngValue]="0">Select active leave type</option>
+              @for (type of leaveTypeOptions(); track type.leaveTypeId) {
+                <option [ngValue]="type.leaveTypeId">{{ type.leaveName }} · {{ type.annualQuota }} days/year</option>
+              }
+            </select>
+            <app-field-error [control]="requestForm.controls.leaveTypeId" label="Leave type" [serverError]="serverError('leaveTypeId')" />
+          </div>
+          <div>
+            <label class="form-label" for="leave-fromDate">From date *</label>
+            <input class="form-control tabular" id="leave-fromDate" type="date" formControlName="fromDate" />
+            <app-field-error [control]="requestForm.controls.fromDate" label="From date" [serverError]="serverError('fromDate')" />
+          </div>
+          <div>
+            <label class="form-label" for="leave-toDate">To date *</label>
+            <input class="form-control tabular" id="leave-toDate" type="date" formControlName="toDate" />
+            @if (dateRangeInvalid()) {
+              <p class="field-error">To date must be on or after the from date.</p>
+            }
+            <app-field-error [control]="requestForm.controls.toDate" label="To date" [serverError]="serverError('toDate')" />
+          </div>
+          <div class="span-2 days-preview" aria-live="polite">
+            <div>
+              <span class="label">Inclusive total</span>
+              <p>Calculated automatically from the selected dates.</p>
+            </div>
+            <strong>{{ totalDaysPreview() | number }} <span>{{ totalDaysPreview() === 1 ? 'day' : 'days' }}</span></strong>
+          </div>
+          <div class="span-2">
+            <div class="label-row">
+              <label class="form-label" for="leave-reason">Reason *</label>
+              <span class="field-hint">{{ requestForm.controls.reason.value.length }} / 500</span>
+            </div>
+            <textarea class="form-control" id="leave-reason" formControlName="reason" rows="4" maxlength="500" placeholder="Add context for the reviewer"></textarea>
+            <app-field-error [control]="requestForm.controls.reason" label="Reason" [serverError]="serverError('reason')" />
+          </div>
+        </div>
+
+        <footer class="form-actions">
+          <button class="button button--secondary" type="button" [disabled]="formBusy()" (click)="closeForm()">Cancel</button>
+          <button class="button button--primary" type="submit" [disabled]="formBusy()">
+            <app-icon name="check" [size]="16" />
+            {{ formBusy() ? 'Saving…' : editingRequest() ? 'Save changes' : 'Submit request' }}
+          </button>
+        </footer>
+      </form>
+    </aside>
+  </div>
+}
+
+@if (reviewRequest(); as request) {
+  <div class="drawer-layer" (click)="closeReview()">
+    <aside class="drawer review-drawer" role="dialog" aria-modal="true" aria-labelledby="review-title" (click)="$event.stopPropagation()">
+      <header class="drawer-head">
+        <div>
+          <p class="eyebrow">Status review</p>
+          <h2 id="review-title">{{ reviewTitle() }}</h2>
+          <p class="meta">{{ request.employeeName }} · {{ request.employeeCode }}</p>
+        </div>
+        <button class="icon-button" type="button" aria-label="Close review dialog" [disabled]="reviewBusy()" (click)="closeReview()"><app-icon name="x" [size]="19" /></button>
+      </header>
+
+      <form class="drawer-body form-body" [formGroup]="reviewForm" (ngSubmit)="submitReview()" novalidate>
+        <div class="review-summary">
+          <div><span class="label">Leave type</span><strong>{{ request.leaveName }}</strong></div>
+          <div><span class="label">Dates</span><strong class="tabular">{{ request.fromDate | date: 'MMM d' }} – {{ request.toDate | date: 'MMM d, y' }}</strong></div>
+          <div><span class="label">Total</span><strong class="tabular">{{ request.totalDays }} {{ request.totalDays === 1 ? 'day' : 'days' }}</strong></div>
+          <div class="span-2"><span class="label">Reason</span><p>{{ request.reason }}</p></div>
+        </div>
+
+        <app-error-summary [errors]="reviewErrors()" />
+
+        <div>
+          <label class="form-label" for="review-reviewedBy">Reviewed by *</label>
+          <input class="form-control" id="review-reviewedBy" formControlName="reviewedBy" maxlength="100" />
+          <app-field-error [control]="reviewForm.controls.reviewedBy" label="Reviewer" [serverError]="reviewServerError('reviewedBy')" />
+        </div>
+        <div>
+          <div class="label-row">
+            <label class="form-label" for="review-reviewRemarks">Review remarks</label>
+            <span class="field-hint">{{ reviewForm.controls.reviewRemarks.value.length }} / 500</span>
+          </div>
+          <textarea class="form-control" id="review-reviewRemarks" formControlName="reviewRemarks" rows="4" maxlength="500" placeholder="Optional context for this decision"></textarea>
+          <app-field-error [control]="reviewForm.controls.reviewRemarks" label="Review remarks" [serverError]="reviewServerError('reviewRemarks')" />
+        </div>
+
+        <footer class="form-actions">
+          <button class="button button--secondary" type="button" [disabled]="reviewBusy()" (click)="closeReview()">Cancel</button>
+          <button class="button button--primary" type="submit" [disabled]="reviewBusy()">
+            <app-icon [name]="reviewAction() === 'REJECT' ? 'x-circle' : reviewAction() === 'CANCEL' ? 'minus-circle' : 'check-circle'" [size]="16" />
+            {{ reviewBusy() ? 'Saving…' : reviewConfirmLabel() }}
+          </button>
+        </footer>
+      </form>
+    </aside>
+  </div>
+}
+
+<app-confirm-dialog
+  title="Delete leave request"
+  message="Delete this leave request permanently? This cannot be undone."
+  confirmLabel="Delete request"
+  [open]="deleteTarget() !== null"
+  [busy]="deleteBusy()"
+  (confirm)="confirmDelete()"
+  (cancel)="closeDelete()"
+/>
