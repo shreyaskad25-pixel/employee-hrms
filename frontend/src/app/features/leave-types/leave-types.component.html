@@ -1,0 +1,490 @@
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Leave policy</p>
+    <h1 class="page-title">Leave Types</h1>
+    <p class="page-subtitle">Define leave categories, annual quotas, and availability.</p>
+  </div>
+  <button class="button button--primary" type="button" (click)="openCreate()">
+    <app-icon name="plus" [size]="17" />
+    New leave type
+  </button>
+</div>
+
+<div class="toolbar">
+  <div class="search-field">
+    <app-icon name="search" [size]="17" />
+    <label class="sr-only" for="leave-type-search">Search leave types</label>
+    <input
+      id="leave-type-search"
+      class="form-control"
+      type="search"
+      placeholder="Search code, name, or description"
+      autocomplete="off"
+      [formControl]="search"
+    />
+    @if (search.value) {
+      <button
+        class="search-clear"
+        type="button"
+        aria-label="Clear search"
+        title="Clear search"
+        (click)="clearSearch()"
+      >
+        <app-icon name="x" [size]="15" />
+      </button>
+    }
+  </div>
+
+  <div class="filter-group" role="group" aria-label="Filter by status">
+    @for (option of activeOptions; track option.value) {
+      <button
+        class="filter-button"
+        type="button"
+        [class.is-active]="activeFilter() === option.value"
+        [attr.aria-pressed]="activeFilter() === option.value"
+        (click)="setFilter(option.value)"
+      >
+        {{ option.label }}
+      </button>
+    }
+  </div>
+</div>
+
+@if (notice(); as problem) {
+  <div class="notice card" role="alert">
+    <span class="notice-icon"><app-icon name="alert-circle" [size]="19" /></span>
+    <div class="notice-copy">
+      <strong>{{ problem.title }}</strong>
+      <p>{{ problem.message }}</p>
+    </div>
+    <button
+      class="icon-button"
+      type="button"
+      aria-label="Dismiss message"
+      (click)="dismissNotice()"
+    >
+      <app-icon name="x" />
+    </button>
+  </div>
+}
+
+@let state = view();
+
+<section class="card list-card" aria-labelledby="leave-type-list-heading">
+  <div class="list-head">
+    <div>
+      <h2 id="leave-type-list-heading">Leave type catalogue</h2>
+      @if (state.kind === 'ready') {
+        <p class="row-meta tabular">
+          {{ state.items.length }} {{ state.items.length === 1 ? 'leave type' : 'leave types' }}
+        </p>
+      } @else if (state.kind === 'loading') {
+        <p class="row-meta">Loading catalogue</p>
+      }
+    </div>
+    <button
+      class="icon-button"
+      type="button"
+      aria-label="Refresh leave types"
+      title="Refresh"
+      (click)="refreshList()"
+    >
+      <app-icon name="refresh" />
+    </button>
+  </div>
+
+  @switch (state.kind) {
+    @case ('loading') {
+      <div class="skeleton-list" aria-hidden="true">
+        @for (row of [1, 2, 3, 4, 5]; track row) {
+          <div class="skeleton-row">
+            <span class="skeleton skeleton-code"></span>
+            <span class="skeleton skeleton-name"></span>
+            <span class="skeleton skeleton-quota"></span>
+            <span class="skeleton skeleton-description"></span>
+            <span class="skeleton skeleton-status"></span>
+          </div>
+        }
+      </div>
+      <p class="sr-only" role="status">Loading leave types</p>
+    }
+    @case ('error') {
+      <div class="state-block" role="alert">
+        <span class="state-icon"><app-icon name="alert-circle" [size]="22" /></span>
+        <div>
+          <h3>Leave types unavailable</h3>
+          <p>{{ state.message }}</p>
+        </div>
+        <button class="button button--secondary" type="button" (click)="refreshList()">
+          <app-icon name="refresh" />
+          Try again
+        </button>
+      </div>
+    }
+    @case ('ready') {
+      @if (state.items.length) {
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Leave types table">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Code</th>
+                <th scope="col">Leave Type</th>
+                <th scope="col" class="numeric">Annual Quota</th>
+                <th scope="col">Description</th>
+                <th scope="col">Status</th>
+                <th scope="col" class="actions-heading">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (leaveType of state.items; track leaveType.leaveTypeId) {
+                <tr>
+                  <td>
+                    <span class="code-pill mono">{{ leaveType.leaveCode }}</span>
+                  </td>
+                  <th scope="row">
+                    <span class="row-title">{{ leaveType.leaveName }}</span>
+                  </th>
+                  <td class="numeric">
+                    <span class="quota-cell">
+                      <span class="quota-value tabular">{{ leaveType.annualQuota }}</span>
+                      <span class="quota-unit">days</span>
+                    </span>
+                  </td>
+                  <td>
+                    @if (leaveType.description) {
+                      <span class="description-cell" [title]="leaveType.description">
+                        {{ leaveType.description }}
+                      </span>
+                    } @else {
+                      <span class="muted-cell">&mdash;</span>
+                    }
+                  </td>
+                  <td>
+                    <app-status-badge [status]="leaveType.active ? 'ACTIVE' : 'INACTIVE'" />
+                  </td>
+                  <td>
+                    <div class="row-actions">
+                      <button
+                        class="icon-button"
+                        type="button"
+                        [attr.aria-label]="'View ' + leaveType.leaveName"
+                        title="View details"
+                        (click)="openDetail(leaveType)"
+                      >
+                        <app-icon name="eye" [size]="17" />
+                      </button>
+                      <button
+                        class="icon-button"
+                        type="button"
+                        [attr.aria-label]="'Edit ' + leaveType.leaveName"
+                        title="Edit"
+                        (click)="openEdit(leaveType)"
+                      >
+                        <app-icon name="edit" [size]="17" />
+                      </button>
+                      <button
+                        class="icon-button"
+                        type="button"
+                        [disabled]="statusPending() === leaveType.leaveTypeId"
+                        [attr.aria-label]="
+                          (leaveType.active ? 'Deactivate ' : 'Activate ') + leaveType.leaveName
+                        "
+                        [title]="leaveType.active ? 'Deactivate' : 'Activate'"
+                        (click)="toggleStatus(leaveType)"
+                      >
+                        <app-icon
+                          [name]="leaveType.active ? 'pause-circle' : 'check-circle'"
+                          [size]="17"
+                        />
+                      </button>
+                      <button
+                        class="icon-button icon-button--danger"
+                        type="button"
+                        [attr.aria-label]="'Delete ' + leaveType.leaveName"
+                        title="Delete"
+                        (click)="openDelete(leaveType)"
+                      >
+                        <app-icon name="trash" [size]="17" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="state-block state-block--empty">
+          <span class="state-icon"><app-icon name="tag" [size]="22" /></span>
+          <div>
+            <h3>No leave types found</h3>
+            <p>
+              @if (search.value || activeFilter() !== 'all') {
+                Try a different search or status filter.
+              } @else {
+                Create the first leave type to get started.
+              }
+            </p>
+          </div>
+          @if (!search.value && activeFilter() === 'all') {
+            <button class="button button--secondary" type="button" (click)="openCreate()">
+              <app-icon name="plus" />
+              New leave type
+            </button>
+          }
+        </div>
+      }
+    }
+  }
+</section>
+
+<app-confirm-dialog
+  [open]="deleteTarget() !== null"
+  [title]="deleteTitle"
+  [message]="deleteMessage()"
+  confirmLabel="Delete leave type"
+  [busy]="deleteBusy()"
+  (confirm)="confirmDelete()"
+  (cancel)="cancelDelete()"
+/>
+
+<dialog
+  #formDialog
+  class="card panel-dialog"
+  aria-labelledby="leave-type-form-title"
+  (cancel)="onFormCancel($event)"
+  (click)="onFormBackdrop($event)"
+>
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <header class="panel-head">
+      <div>
+        <p class="eyebrow">{{ formMode() === 'create' ? 'New record' : 'Update record' }}</p>
+        <h2 id="leave-type-form-title">{{ dialogTitle() }}</h2>
+      </div>
+      <button
+        class="icon-button"
+        type="button"
+        aria-label="Close form"
+        [disabled]="saving()"
+        (click)="closeForm()"
+      >
+        <app-icon name="x" />
+      </button>
+    </header>
+
+    <div class="panel-body">
+      <app-error-summary [errors]="summaryErrors()" />
+
+      <div class="form-grid">
+        <div class="field">
+          <label class="form-label" for="leave-code">Leave code</label>
+          <input
+            id="leave-code"
+            class="form-control mono"
+            formControlName="leaveCode"
+            maxlength="20"
+            placeholder="e.g. CASUAL"
+            autocomplete="off"
+            autofocus
+            [attr.aria-invalid]="controlInvalid('leaveCode') ? 'true' : null"
+            (blur)="normalizeCode()"
+          />
+          <p class="field-hint">2&ndash;20 characters: letters, numbers, hyphens, underscores.</p>
+          <app-field-error
+            [control]="form.controls.leaveCode"
+            label="Leave code"
+            [serverError]="serverFieldError('leaveCode') || codeIssue()"
+            errorId="leave-code-error"
+          />
+        </div>
+
+        <div class="field">
+          <label class="form-label" for="leave-name">Leave type name</label>
+          <input
+            id="leave-name"
+            class="form-control"
+            formControlName="leaveName"
+            maxlength="80"
+            placeholder="e.g. Casual Leave"
+            autocomplete="off"
+            [attr.aria-invalid]="controlInvalid('leaveName') ? 'true' : null"
+          />
+          <app-field-error
+            [control]="form.controls.leaveName"
+            label="Leave type name"
+            [serverError]="serverFieldError('leaveName')"
+            errorId="leave-name-error"
+          />
+        </div>
+
+        <div class="field">
+          <label class="form-label" for="leave-quota">Annual quota</label>
+          <div class="quota-input">
+            <input
+              id="leave-quota"
+              class="form-control"
+              type="number"
+              formControlName="annualQuota"
+              min="0"
+              step="1"
+              inputmode="numeric"
+              [attr.aria-invalid]="controlInvalid('annualQuota') ? 'true' : null"
+            />
+            <span class="quota-suffix">days / year</span>
+          </div>
+          <p class="field-hint">Whole days, zero or more.</p>
+          <app-field-error
+            [control]="form.controls.annualQuota"
+            label="Annual quota"
+            [serverError]="serverFieldError('annualQuota') || quotaIssue()"
+            errorId="leave-quota-error"
+          />
+        </div>
+
+        <div class="field">
+          <label class="form-label" for="leave-description">Description</label>
+          <textarea
+            id="leave-description"
+            class="form-control"
+            formControlName="description"
+            rows="4"
+            maxlength="255"
+            placeholder="Short note shown when selecting this leave type"
+            [attr.aria-invalid]="controlInvalid('description') ? 'true' : null"
+          ></textarea>
+          <p class="field-hint">Optional. Up to 255 characters.</p>
+          <app-field-error
+            [control]="form.controls.description"
+            label="Description"
+            [serverError]="serverFieldError('description')"
+            errorId="leave-description-error"
+          />
+        </div>
+
+        <div class="field">
+          <label class="switch-row" for="leave-type-active">
+            <input id="leave-type-active" type="checkbox" formControlName="active" />
+            <span class="switch-copy">
+              <span class="switch-title">Active</span>
+              <span class="field-hint">
+                Inactive leave types cannot be selected for new requests.
+              </span>
+            </span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <footer class="panel-foot">
+      <button
+        class="button button--secondary"
+        type="button"
+        [disabled]="saving()"
+        (click)="closeForm()"
+      >
+        Cancel
+      </button>
+      <button class="button button--primary" type="submit" [disabled]="saving()">
+        @if (saving()) {
+          <app-icon name="refresh" [className]="'spin'" />
+          Saving
+        } @else {
+          <app-icon name="check" />
+          {{ formMode() === 'create' ? 'Create leave type' : 'Save changes' }}
+        }
+      </button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog
+  #detailDialog
+  class="card panel-dialog detail-dialog"
+  aria-labelledby="leave-type-detail-title"
+  (cancel)="onDetailCancel($event)"
+  (click)="onDetailBackdrop($event)"
+>
+  @let detail = detailState();
+  <header class="panel-head">
+    <div>
+      <p class="eyebrow">Leave type details</p>
+      <h2 id="leave-type-detail-title">{{ detailTitle() }}</h2>
+    </div>
+    <button class="icon-button" type="button" aria-label="Close details" (click)="closeDetail()">
+      <app-icon name="x" />
+    </button>
+  </header>
+
+  <div class="panel-body">
+    @if (detail) {
+      @switch (detail.kind) {
+        @case ('loading') {
+          <div class="detail-skeleton" aria-hidden="true">
+            <span class="skeleton skeleton-code"></span>
+            <span class="skeleton skeleton-line"></span>
+            <span class="skeleton skeleton-line"></span>
+          </div>
+          <p class="sr-only" role="status">Loading leave type details</p>
+        }
+        @case ('error') {
+          <div class="state-block" role="alert">
+            <span class="state-icon"><app-icon name="alert-circle" [size]="22" /></span>
+            <div>
+              <h3>Details unavailable</h3>
+              <p>{{ detail.message }}</p>
+            </div>
+            <button class="button button--secondary" type="button" (click)="reloadDetail()">
+              <app-icon name="refresh" />
+              Try again
+            </button>
+          </div>
+        }
+        @case ('ready') {
+          @let leaveType = detail.leaveType;
+          <div class="detail-topline">
+            <span class="code-pill mono">{{ leaveType.leaveCode }}</span>
+            <app-status-badge [status]="leaveType.active ? 'ACTIVE' : 'INACTIVE'" />
+          </div>
+
+          <dl class="detail-grid">
+            <div>
+              <dt>Leave code</dt>
+              <dd class="mono">{{ leaveType.leaveCode }}</dd>
+            </div>
+            <div>
+              <dt>Annual quota</dt>
+              <dd class="tabular">{{ leaveType.annualQuota }} days</dd>
+            </div>
+            <div>
+              <dt>Status</dt>
+              <dd>{{ leaveType.active ? 'Active' : 'Inactive' }}</dd>
+            </div>
+          </dl>
+
+          <div class="detail-description">
+            <span class="detail-label">Description</span>
+            <p>{{ leaveType.description || 'No description provided.' }}</p>
+          </div>
+
+          <div class="detail-stat">
+            <span class="stat-icon"><app-icon name="calendar-check" [size]="20" /></span>
+            <div>
+              <span class="stat-value tabular">{{ leaveType.annualQuota }}</span>
+              <span class="stat-label">days available per year</span>
+            </div>
+          </div>
+        }
+      }
+    }
+  </div>
+
+  <footer class="panel-foot">
+    <button class="button button--secondary" type="button" (click)="closeDetail()">Close</button>
+    @if (detail?.kind === 'ready') {
+      <button class="button button--primary" type="button" (click)="editFromDetail()">
+        <app-icon name="edit" />
+        Edit leave type
+      </button>
+    }
+  </footer>
+</dialog>
