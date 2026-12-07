@@ -1,0 +1,463 @@
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Organisation structure</p>
+    <h1 class="page-title">Departments</h1>
+    <p class="page-subtitle">Manage departments, locations, and their active status.</p>
+  </div>
+  <button class="button button--primary" type="button" (click)="openCreate()">
+    <app-icon name="plus" [size]="17" />
+    New department
+  </button>
+</div>
+
+<div class="toolbar">
+  <div class="search-field">
+    <app-icon name="search" [size]="17" />
+    <label class="sr-only" for="department-search">Search departments</label>
+    <input
+      id="department-search"
+      class="form-control"
+      type="search"
+      placeholder="Search code, name, or location"
+      autocomplete="off"
+      [formControl]="search"
+    />
+    @if (search.value) {
+      <button
+        class="search-clear"
+        type="button"
+        aria-label="Clear search"
+        title="Clear search"
+        (click)="clearSearch()"
+      >
+        <app-icon name="x" [size]="15" />
+      </button>
+    }
+  </div>
+
+  <div class="filter-group" role="group" aria-label="Filter by status">
+    @for (option of activeOptions; track option.value) {
+      <button
+        class="filter-button"
+        type="button"
+        [class.is-active]="activeFilter() === option.value"
+        [attr.aria-pressed]="activeFilter() === option.value"
+        (click)="setFilter(option.value)"
+      >
+        {{ option.label }}
+      </button>
+    }
+  </div>
+</div>
+
+@if (notice(); as problem) {
+  <div class="notice card" role="alert">
+    <span class="notice-icon"><app-icon name="alert-circle" [size]="19" /></span>
+    <div class="notice-copy">
+      <strong>{{ problem.title }}</strong>
+      <p>{{ problem.message }}</p>
+    </div>
+    <button
+      class="icon-button"
+      type="button"
+      aria-label="Dismiss message"
+      (click)="dismissNotice()"
+    >
+      <app-icon name="x" />
+    </button>
+  </div>
+}
+
+@let state = view();
+
+<section class="card list-card" aria-labelledby="department-list-heading">
+  <div class="list-head">
+    <div>
+      <h2 id="department-list-heading">Department directory</h2>
+      @if (state.kind === 'ready') {
+        <p class="row-meta tabular">
+          {{ state.items.length }} {{ state.items.length === 1 ? 'department' : 'departments' }}
+        </p>
+      } @else if (state.kind === 'loading') {
+        <p class="row-meta">Loading directory</p>
+      }
+    </div>
+    <button
+      class="icon-button"
+      type="button"
+      aria-label="Refresh departments"
+      title="Refresh"
+      (click)="refreshList()"
+    >
+      <app-icon name="refresh" />
+    </button>
+  </div>
+
+  @switch (state.kind) {
+    @case ('loading') {
+      <div class="skeleton-list" aria-hidden="true">
+        @for (row of [1, 2, 3, 4, 5]; track row) {
+          <div class="skeleton-row">
+            <span class="skeleton skeleton-code"></span>
+            <span class="skeleton skeleton-name"></span>
+            <span class="skeleton skeleton-location"></span>
+            <span class="skeleton skeleton-count"></span>
+            <span class="skeleton skeleton-status"></span>
+          </div>
+        }
+      </div>
+      <p class="sr-only" role="status">Loading departments</p>
+    }
+    @case ('error') {
+      <div class="state-block" role="alert">
+        <span class="state-icon"><app-icon name="alert-circle" [size]="22" /></span>
+        <div>
+          <h3>Departments unavailable</h3>
+          <p>{{ state.message }}</p>
+        </div>
+        <button class="button button--secondary" type="button" (click)="refreshList()">
+          <app-icon name="refresh" />
+          Try again
+        </button>
+      </div>
+    }
+    @case ('ready') {
+      @if (state.items.length) {
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Departments table">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Code</th>
+                <th scope="col">Department</th>
+                <th scope="col">Location</th>
+                <th scope="col" class="numeric">Employees</th>
+                <th scope="col">Status</th>
+                <th scope="col" class="actions-heading">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (department of state.items; track department.departmentId) {
+                <tr>
+                  <td>
+                    <span class="code-pill mono">{{ department.departmentCode }}</span>
+                  </td>
+                  <th scope="row">
+                    <span class="row-title">{{ department.departmentName }}</span>
+                  </th>
+                  <td>
+                    @if (department.location) {
+                      <span class="muted-cell">{{ department.location }}</span>
+                    } @else {
+                      <span class="muted-cell">&mdash;</span>
+                    }
+                  </td>
+                  <td class="numeric">
+                    <span class="count-cell tabular">{{ department.employeeCount }}</span>
+                  </td>
+                  <td>
+                    <app-status-badge [status]="department.active ? 'ACTIVE' : 'INACTIVE'" />
+                  </td>
+                  <td>
+                    <div class="row-actions">
+                      <button
+                        class="icon-button"
+                        type="button"
+                        [attr.aria-label]="'View ' + department.departmentName"
+                        title="View details"
+                        (click)="openDetail(department)"
+                      >
+                        <app-icon name="eye" [size]="17" />
+                      </button>
+                      <button
+                        class="icon-button"
+                        type="button"
+                        [attr.aria-label]="'Edit ' + department.departmentName"
+                        title="Edit"
+                        (click)="openEdit(department)"
+                      >
+                        <app-icon name="edit" [size]="17" />
+                      </button>
+                      <button
+                        class="icon-button"
+                        type="button"
+                        [disabled]="statusPending() === department.departmentId"
+                        [attr.aria-label]="
+                          (department.active ? 'Deactivate ' : 'Activate ') +
+                          department.departmentName
+                        "
+                        [title]="department.active ? 'Deactivate' : 'Activate'"
+                        (click)="toggleStatus(department)"
+                      >
+                        <app-icon
+                          [name]="department.active ? 'pause-circle' : 'check-circle'"
+                          [size]="17"
+                        />
+                      </button>
+                      <button
+                        class="icon-button icon-button--danger"
+                        type="button"
+                        [attr.aria-label]="'Delete ' + department.departmentName"
+                        title="Delete"
+                        (click)="openDelete(department)"
+                      >
+                        <app-icon name="trash" [size]="17" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="state-block state-block--empty">
+          <span class="state-icon"><app-icon name="building" [size]="22" /></span>
+          <div>
+            <h3>No departments found</h3>
+            <p>
+              @if (search.value || activeFilter() !== 'all') {
+                Try a different search or status filter.
+              } @else {
+                Create the first department to get started.
+              }
+            </p>
+          </div>
+          @if (!search.value && activeFilter() === 'all') {
+            <button class="button button--secondary" type="button" (click)="openCreate()">
+              <app-icon name="plus" />
+              New department
+            </button>
+          }
+        </div>
+      }
+    }
+  }
+</section>
+
+<app-confirm-dialog
+  [open]="deleteTarget() !== null"
+  [title]="deleteTitle"
+  [message]="deleteMessage()"
+  confirmLabel="Delete department"
+  [busy]="deleteBusy()"
+  (confirm)="confirmDelete()"
+  (cancel)="cancelDelete()"
+/>
+
+<dialog
+  #formDialog
+  class="card panel-dialog"
+  aria-labelledby="department-form-title"
+  (cancel)="onFormCancel($event)"
+  (click)="onFormBackdrop($event)"
+>
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <header class="panel-head">
+      <div>
+        <p class="eyebrow">{{ formMode() === 'create' ? 'New record' : 'Update record' }}</p>
+        <h2 id="department-form-title">{{ dialogTitle() }}</h2>
+      </div>
+      <button
+        class="icon-button"
+        type="button"
+        aria-label="Close form"
+        [disabled]="saving()"
+        (click)="closeForm()"
+      >
+        <app-icon name="x" />
+      </button>
+    </header>
+
+    <div class="panel-body">
+      <app-error-summary [errors]="summaryErrors()" />
+
+      <div class="form-grid">
+        <div class="field">
+          <label class="form-label" for="department-code">Department code</label>
+          <input
+            id="department-code"
+            class="form-control mono"
+            formControlName="departmentCode"
+            maxlength="20"
+            placeholder="e.g. ENG"
+            autocomplete="off"
+            autofocus
+            [attr.aria-invalid]="controlInvalid('departmentCode') ? 'true' : null"
+            (blur)="normalizeCode()"
+          />
+          <p class="field-hint">2&ndash;20 characters: letters, numbers, hyphens, underscores.</p>
+          <app-field-error
+            [control]="form.controls.departmentCode"
+            label="Department code"
+            [serverError]="serverFieldError('departmentCode') || codeIssue()"
+            errorId="department-code-error"
+          />
+        </div>
+
+        <div class="field">
+          <label class="form-label" for="department-name">Department name</label>
+          <input
+            id="department-name"
+            class="form-control"
+            formControlName="departmentName"
+            maxlength="100"
+            placeholder="e.g. Engineering"
+            autocomplete="off"
+            [attr.aria-invalid]="controlInvalid('departmentName') ? 'true' : null"
+          />
+          <app-field-error
+            [control]="form.controls.departmentName"
+            label="Department name"
+            [serverError]="serverFieldError('departmentName')"
+            errorId="department-name-error"
+          />
+        </div>
+
+        <div class="field">
+          <label class="form-label" for="department-location">Location</label>
+          <input
+            id="department-location"
+            class="form-control"
+            formControlName="location"
+            maxlength="100"
+            placeholder="e.g. Bengaluru HQ"
+            autocomplete="off"
+            [attr.aria-invalid]="controlInvalid('location') ? 'true' : null"
+          />
+          <p class="field-hint">Optional. Up to 100 characters.</p>
+          <app-field-error
+            [control]="form.controls.location"
+            label="Location"
+            [serverError]="serverFieldError('location')"
+            errorId="department-location-error"
+          />
+        </div>
+
+        <div class="field">
+          <label class="switch-row" for="department-active">
+            <input id="department-active" type="checkbox" formControlName="active" />
+            <span class="switch-copy">
+              <span class="switch-title">Active</span>
+              <span class="field-hint">
+                Inactive departments stay available for historical records.
+              </span>
+            </span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <footer class="panel-foot">
+      <button
+        class="button button--secondary"
+        type="button"
+        [disabled]="saving()"
+        (click)="closeForm()"
+      >
+        Cancel
+      </button>
+      <button class="button button--primary" type="submit" [disabled]="saving()">
+        @if (saving()) {
+          <app-icon name="refresh" [className]="'spin'" />
+          Saving
+        } @else {
+          <app-icon name="check" />
+          {{ formMode() === 'create' ? 'Create department' : 'Save changes' }}
+        }
+      </button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog
+  #detailDialog
+  class="card panel-dialog detail-dialog"
+  aria-labelledby="department-detail-title"
+  (cancel)="onDetailCancel($event)"
+  (click)="onDetailBackdrop($event)"
+>
+  @let detail = detailState();
+  <header class="panel-head">
+    <div>
+      <p class="eyebrow">Department details</p>
+      <h2 id="department-detail-title">{{ detailTitle() }}</h2>
+    </div>
+    <button class="icon-button" type="button" aria-label="Close details" (click)="closeDetail()">
+      <app-icon name="x" />
+    </button>
+  </header>
+
+  <div class="panel-body">
+    @if (detail) {
+      @switch (detail.kind) {
+        @case ('loading') {
+          <div class="detail-skeleton" aria-hidden="true">
+            <span class="skeleton skeleton-code"></span>
+            <span class="skeleton skeleton-line"></span>
+            <span class="skeleton skeleton-line"></span>
+          </div>
+          <p class="sr-only" role="status">Loading department details</p>
+        }
+        @case ('error') {
+          <div class="state-block" role="alert">
+            <span class="state-icon"><app-icon name="alert-circle" [size]="22" /></span>
+            <div>
+              <h3>Details unavailable</h3>
+              <p>{{ detail.message }}</p>
+            </div>
+            <button class="button button--secondary" type="button" (click)="reloadDetail()">
+              <app-icon name="refresh" />
+              Try again
+            </button>
+          </div>
+        }
+        @case ('ready') {
+          @let department = detail.department;
+          <div class="detail-topline">
+            <span class="code-pill mono">{{ department.departmentCode }}</span>
+            <app-status-badge [status]="department.active ? 'ACTIVE' : 'INACTIVE'" />
+          </div>
+
+          <dl class="detail-grid">
+            <div>
+              <dt>Department code</dt>
+              <dd class="mono">{{ department.departmentCode }}</dd>
+            </div>
+            <div>
+              <dt>Location</dt>
+              <dd>{{ department.location || 'Not specified' }}</dd>
+            </div>
+            <div>
+              <dt>Status</dt>
+              <dd>{{ department.active ? 'Active' : 'Inactive' }}</dd>
+            </div>
+            <div>
+              <dt>Employees</dt>
+              <dd class="tabular">{{ department.employeeCount }}</dd>
+            </div>
+          </dl>
+
+          <div class="detail-stat">
+            <span class="stat-icon"><app-icon name="users" [size]="20" /></span>
+            <div>
+              <span class="stat-value tabular">{{ department.employeeCount }}</span>
+              <span class="stat-label">
+                {{ department.employeeCount === 1 ? 'employee assigned' : 'employees assigned' }}
+              </span>
+            </div>
+          </div>
+        }
+      }
+    }
+  </div>
+
+  <footer class="panel-foot">
+    <button class="button button--secondary" type="button" (click)="closeDetail()">Close</button>
+    @if (detail?.kind === 'ready') {
+      <button class="button button--primary" type="button" (click)="editFromDetail()">
+        <app-icon name="edit" />
+        Edit department
+      </button>
+    }
+  </footer>
+</dialog>
