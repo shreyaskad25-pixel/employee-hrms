@@ -1,1 +1,191 @@
-/* You can add global styles to this file, and also import other style files */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=JetBrains+Mono:wght@400..600&display=swap');
+
+:root {
+  color-scheme: light;
+  --color-white: #ffffff;
+  --color-background: #fafafa;
+  --color-surface: #f4f4f5;
+  --color-border: #e4e4e7;
+  --color-ink: #09090b;
+  --color-secondary: #52525b;
+  --color-muted: #71717a;
+  --color-frosted: rgb(255 255 255 / 85%);
+
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+  --radius-card: 16px;
+  --radius-control: 10px;
+  --radius-pill: 9999px;
+  --transition-duration: 150ms;
+
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  background: var(--color-background);
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 0;
+  margin: 0;
+  line-height: 1.5;
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd {
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  color: inherit;
+  font: inherit;
+  accent-color: var(--color-ink);
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+a {
+  color: inherit;
+}
+
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 3px;
+}
+
+::selection {
+  color: var(--color-white);
+  background: var(--color-ink);
+}
+
+:where(table, time, input[type='date'], input[type='time'], input[type='number'], .tabular, .mono) {
+  font-variant-numeric: tabular-nums;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.card {
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-white);
+}
+
+.page-title {
+  color: var(--color-ink);
+  font-size: clamp(2rem, 3.1vw, 2.65rem);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.048em;
+}
+
+.form-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--color-secondary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.form-control {
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-white);
+  font-size: 1rem;
+}
+
+.form-control::placeholder {
+  color: var(--color-muted);
+}
+
+.button,
+.icon-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  color: var(--color-ink);
+  background: transparent;
+  text-decoration: none;
+  transition:
+    background-color var(--transition-duration),
+    border-color var(--transition-duration),
+    color var(--transition-duration);
+}
+
+.button {
+  min-height: 42px;
+  padding: 8px 14px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.button--primary {
+  border-color: var(--color-ink);
+  color: var(--color-white);
+  background: var(--color-ink);
+}
+
+.button--primary:not(:disabled):hover {
+  border-color: #27272a;
+  background: #27272a;
+}
+
+.button--secondary {
+  border-color: var(--color-border);
+  background: var(--color-white);
+}
+
+.button--secondary:not(:disabled):hover,
+.icon-button:not(:disabled):hover {
+  background: var(--color-surface);
+}
+
+.icon-button {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --transition-duration: 0ms;
+  }
+}
