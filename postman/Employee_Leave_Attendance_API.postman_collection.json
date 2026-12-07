@@ -1,0 +1,463 @@
+{
+  "info": {
+    "_postman_id": "4b9f2f1e-7f3b-4d5a-8e62-2c1a9b7d6e10",
+    "name": "Employee Leave & Attendance API",
+    "description": "CRUD smoke coverage for Departments, Employees, Leave Types, Leave Requests, Attendance, and Dashboard Summary. Negative requests document expected 409 Conflict responses.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    }
+  ],
+  "item": [
+    {
+      "name": "Departments",
+      "item": [
+        {
+          "name": "List Departments",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/departments?active=true"
+          }
+        },
+        {
+          "name": "Get Department",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/departments/1"
+          }
+        },
+        {
+          "name": "Create Department",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"departmentCode\":\"LAB\",\"departmentName\":\"People Lab\",\"location\":\"Remote\",\"active\":true}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/departments"
+          }
+        },
+        {
+          "name": "Update Department",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"departmentCode\":\"ENG\",\"departmentName\":\"Engineering\",\"location\":\"Bengaluru\",\"active\":true}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/departments/1"
+          }
+        },
+        {
+          "name": "Update Department Status",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/api/departments/1/status?active=false"
+          }
+        },
+        {
+          "name": "Delete Department",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/departments/5",
+            "description": "Use an unused department ID. Departments with employees return 409 Conflict."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Employees",
+      "item": [
+        {
+          "name": "List Employees",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/employees?status=ACTIVE"
+          }
+        },
+        {
+          "name": "Get Employee",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/employees/1"
+          }
+        },
+        {
+          "name": "Employee Monthly Summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/employees/1/summary?year=2026&month=12"
+          }
+        },
+        {
+          "name": "Create Employee",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"employeeCode\":\"EMP-100\",\"firstName\":\"Aarav\",\"lastName\":\"Sharma\",\"email\":\"aarav.sharma@example.com\",\"phone\":\"+91-9000000100\",\"designation\":\"Software Engineer\",\"joiningDate\":\"2026-01-12\",\"departmentId\":1,\"status\":\"ACTIVE\"}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/employees"
+          }
+        },
+        {
+          "name": "Update Employee",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"employeeCode\":\"EMP-001\",\"firstName\":\"Asha\",\"lastName\":\"Iyer\",\"email\":\"asha.iyer@example.com\",\"phone\":\"+91-9000000001\",\"designation\":\"Senior Software Engineer\",\"joiningDate\":\"2021-08-16\",\"departmentId\":1,\"status\":\"ACTIVE\"}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/employees/1"
+          }
+        },
+        {
+          "name": "Update Employee Status",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/api/employees/1/status?status=INACTIVE"
+          }
+        },
+        {
+          "name": "Delete Employee",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/employees/100",
+            "description": "Use an employee ID with no leave or attendance history."
+          }
+        },
+        {
+          "name": "Negative: Delete Employee With History (expects 409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 409 Conflict', function () {",
+                  "  pm.response.to.have.status(409);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/employees/1",
+            "description": "EMP-001 has seeded leave and attendance history. Expected: 409 Conflict; deactivate instead."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Leave Types",
+      "item": [
+        {
+          "name": "List Leave Types",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/leave-types?active=true"
+          }
+        },
+        {
+          "name": "Get Leave Type",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/leave-types/1"
+          }
+        },
+        {
+          "name": "Create Leave Type",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"leaveCode\":\"COMP\",\"leaveName\":\"Compensatory Leave\",\"annualQuota\":5,\"description\":\"Time off earned for approved extra work.\",\"active\":true}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/leave-types"
+          }
+        },
+        {
+          "name": "Update Leave Type",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"leaveCode\":\"ANNUAL\",\"leaveName\":\"Annual Leave\",\"annualQuota\":24,\"description\":\"Planned time off and vacations.\",\"active\":true}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/leave-types/1"
+          }
+        },
+        {
+          "name": "Update Leave Type Status",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/api/leave-types/1/status?active=false"
+          }
+        },
+        {
+          "name": "Delete Leave Type",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/leave-types/5",
+            "description": "Use a leave type with no requests. Used types return 409 Conflict."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Leave Requests",
+      "item": [
+        {
+          "name": "List Leave Requests",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/leave-requests?status=PENDING"
+          }
+        },
+        {
+          "name": "Get Leave Request",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/leave-requests/1"
+          }
+        },
+        {
+          "name": "Create Leave Request (seed for overlap test)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"employeeId\":1,\"leaveTypeId\":1,\"fromDate\":\"2026-12-27\",\"toDate\":\"2026-12-29\",\"reason\":\"Year-end travel\"}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/leave-requests"
+          }
+        },
+        {
+          "name": "Update Leave Request",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"leaveTypeId\":1,\"fromDate\":\"2026-12-27\",\"toDate\":\"2026-12-30\",\"reason\":\"Updated year-end travel dates\"}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/leave-requests/1"
+          }
+        },
+        {
+          "name": "Update Leave Request Status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\":\"APPROVED\",\"reviewedBy\":\"HR Admin\",\"reviewRemarks\":\"Coverage confirmed.\"}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/leave-requests/1/status"
+          }
+        },
+        {
+          "name": "Delete Leave Request",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/leave-requests/1",
+            "description": "Only PENDING or CANCELLED requests can be deleted. APPROVED requests return 409 Conflict."
+          }
+        },
+        {
+          "name": "Negative: Overlapping Leave (expects 409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 409 Conflict', function () {",
+                  "  pm.response.to.have.status(409);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"employeeId\":1,\"leaveTypeId\":1,\"fromDate\":\"2026-12-28\",\"toDate\":\"2026-12-30\",\"reason\":\"Overlaps the seeded PENDING leave\"}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/leave-requests",
+            "description": "Run after Create Leave Request. Expected: 409 Conflict for an overlapping PENDING/APPROVED leave."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Attendance",
+      "item": [
+        {
+          "name": "List Attendance",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/attendance?date=2026-12-07"
+          }
+        },
+        {
+          "name": "Get Attendance",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/attendance/1"
+          }
+        },
+        {
+          "name": "Monthly Attendance",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/attendance/monthly?employeeId=1&year=2026&month=12"
+          }
+        },
+        {
+          "name": "Create Attendance (seed for duplicate test)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"employeeId\":1,\"attendanceDate\":\"2026-12-24\",\"checkIn\":\"09:00\",\"checkOut\":\"17:30\",\"attendanceStatus\":\"PRESENT\",\"remarks\":\"Regular shift\"}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/attendance"
+          }
+        },
+        {
+          "name": "Update Attendance",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"employeeId\":1,\"attendanceDate\":\"2026-12-24\",\"checkIn\":\"09:00\",\"checkOut\":\"17:40\",\"attendanceStatus\":\"PRESENT\",\"remarks\":\"Corrected checkout time\"}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/attendance/1"
+          }
+        },
+        {
+          "name": "Delete Attendance",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/attendance/1"
+          }
+        },
+        {
+          "name": "Negative: Duplicate Attendance (expects 409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 409 Conflict', function () {",
+                  "  pm.response.to.have.status(409);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"employeeId\":1,\"attendanceDate\":\"2026-12-24\",\"checkIn\":\"09:05\",\"checkOut\":\"17:35\",\"attendanceStatus\":\"PRESENT\",\"remarks\":\"Duplicate employee/date pair\"}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/attendance",
+            "description": "Run after Create Attendance. Expected: 409 Conflict for duplicate (employeeId, attendanceDate)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dashboard",
+      "item": [
+        {
+          "name": "Dashboard Summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=2026-12-07"
+          }
+        }
+      ]
+    }
+  ]
+}

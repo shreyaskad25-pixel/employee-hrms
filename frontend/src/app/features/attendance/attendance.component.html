@@ -1,0 +1,646 @@
+<div class="attendance-intro">
+  <div>
+    <h1 class="page-title">Attendance</h1>
+    <p class="intro-copy">Daily attendance logs and an employee-wise monthly view.</p>
+  </div>
+
+  <div class="segmented" role="tablist" aria-label="Attendance views">
+    <button
+      class="segment"
+      type="button"
+      role="tab"
+      [class.active]="tab() === 'daily'"
+      [attr.aria-selected]="tab() === 'daily'"
+      aria-controls="daily-panel"
+      (click)="setTab('daily')"
+    >
+      <app-icon name="calendar-check" [size]="15" />
+      Daily Attendance Log
+    </button>
+    <button
+      class="segment"
+      type="button"
+      role="tab"
+      [class.active]="tab() === 'monthly'"
+      [attr.aria-selected]="tab() === 'monthly'"
+      aria-controls="monthly-panel"
+      (click)="setTab('monthly')"
+    >
+      <app-icon name="user" [size]="15" />
+      Employee Monthly View
+    </button>
+  </div>
+</div>
+
+@if (tab() === 'daily') {
+  <div id="daily-panel" role="tabpanel" aria-label="Daily attendance log">
+    <section class="card toolbar" aria-labelledby="filters-heading">
+      <div class="panel-header compact">
+        <div>
+          <h2 id="filters-heading">Filters</h2>
+          <p class="panel-hint">Narrow the log by date, employee, or status.</p>
+        </div>
+        @if (employeesError(); as message) {
+          <p class="inline-error" role="alert">{{ message }}</p>
+        } @else if (!employees().length) {
+          <p class="panel-hint">Loading employees…</p>
+        }
+      </div>
+
+      <form class="toolbar-grid" [formGroup]="filterForm">
+        <div class="field">
+          <label class="form-label" for="filter-date">Date</label>
+          <input
+            class="form-control"
+            id="filter-date"
+            type="date"
+            formControlName="date"
+            (change)="loadList()"
+          />
+        </div>
+
+        <div class="field">
+          <label class="form-label" for="filter-employee">Employee</label>
+          <select
+            class="form-control"
+            id="filter-employee"
+            formControlName="employeeId"
+            (change)="loadList()"
+          >
+            <option value="">All employees</option>
+            @for (employee of employees(); track employee.employeeId) {
+              <option [value]="employee.employeeId">{{ employeeLabel(employee) }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="field">
+          <label class="form-label" for="filter-status">Status</label>
+          <select
+            class="form-control"
+            id="filter-status"
+            formControlName="status"
+            (change)="loadList()"
+          >
+            <option value="">All statuses</option>
+            @for (status of statusOptions; track status.value) {
+              <option [value]="status.value">{{ status.label }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="toolbar-actions">
+          <button class="button button--secondary" type="button" (click)="clearDateFilter()">
+            <app-icon name="calendar-off" />
+            All dates
+          </button>
+          <button class="button button--secondary" type="button" (click)="resetFilters()">
+            Reset
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card form-card" id="attendance-form" aria-labelledby="form-heading">
+      <div class="panel-header">
+        <div>
+          <h2 id="form-heading">
+            {{ isEditing() ? 'Correct attendance' : 'Record attendance' }}
+          </h2>
+          <p class="panel-hint">
+            {{
+              isEditing()
+                ? 'Update the selected record. Duplicate employee and date pairs are rejected.'
+                : 'One record per employee per date. Check-out must follow check-in.'
+            }}
+          </p>
+        </div>
+        @if (isEditing()) {
+          <button
+            class="icon-button"
+            type="button"
+            aria-label="Cancel editing"
+            (click)="cancelEdit()"
+          >
+            <app-icon name="x" [size]="18" />
+          </button>
+        }
+      </div>
+
+      <form class="form-body" [formGroup]="form" (ngSubmit)="save()" novalidate>
+        <app-error-summary [errors]="formErrors()" />
+
+        <div class="form-grid">
+          <div class="field span-2">
+            <label class="form-label" for="attendance-employee">Employee</label>
+            <select class="form-control" id="attendance-employee" formControlName="employeeId">
+              <option value="">Select an employee</option>
+              @for (employee of employees(); track employee.employeeId) {
+                <option [value]="employee.employeeId">{{ employeeLabel(employee) }}</option>
+              }
+            </select>
+            <app-field-error
+              [control]="form.controls.employeeId"
+              label="Employee"
+              [serverError]="serverErrors()['employeeId']"
+            />
+          </div>
+
+          <div class="field">
+            <label class="form-label" for="attendance-date">Date</label>
+            <input
+              class="form-control"
+              id="attendance-date"
+              type="date"
+              formControlName="attendanceDate"
+            />
+            <app-field-error
+              [control]="form.controls.attendanceDate"
+              label="Attendance date"
+              [serverError]="serverErrors()['attendanceDate']"
+            />
+          </div>
+
+          <div class="field">
+            <label class="form-label" for="attendance-status">Status</label>
+            <select class="form-control" id="attendance-status" formControlName="attendanceStatus">
+              @for (status of statusOptions; track status.value) {
+                <option [value]="status.value">{{ status.label }}</option>
+              }
+            </select>
+            <app-field-error
+              [control]="form.controls.attendanceStatus"
+              label="Attendance status"
+              [serverError]="serverErrors()['attendanceStatus']"
+            />
+          </div>
+
+          <div class="field">
+            <label class="form-label" for="attendance-check-in">Check-in</label>
+            <input
+              class="form-control"
+              id="attendance-check-in"
+              type="time"
+              step="60"
+              formControlName="checkIn"
+            />
+            <app-field-error
+              [control]="form.controls.checkIn"
+              label="Check-in"
+              [serverError]="serverErrors()['checkIn']"
+            />
+          </div>
+
+          <div class="field">
+            <label class="form-label" for="attendance-check-out">Check-out</label>
+            <input
+              class="form-control"
+              id="attendance-check-out"
+              type="time"
+              step="60"
+              formControlName="checkOut"
+            />
+            @if (timeRangeInvalid()) {
+              <p class="field-error">Check-out must be at or after check-in.</p>
+            }
+            <app-field-error
+              [control]="form.controls.checkOut"
+              label="Check-out"
+              [serverError]="serverErrors()['checkOut']"
+            />
+          </div>
+
+          <div class="field span-full">
+            <label class="form-label" for="attendance-remarks">Remarks</label>
+            <textarea
+              class="form-control textarea"
+              id="attendance-remarks"
+              rows="2"
+              maxlength="255"
+              placeholder="Optional note for this record"
+              formControlName="remarks"
+            ></textarea>
+            <app-field-error
+              [control]="form.controls.remarks"
+              label="Remarks"
+              [serverError]="serverErrors()['remarks']"
+            />
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button class="button button--primary" type="submit" [disabled]="saving()">
+            <app-icon [name]="isEditing() ? 'check' : 'plus'" />
+            {{ saving() ? 'Saving…' : isEditing() ? 'Save changes' : 'Record attendance' }}
+          </button>
+          @if (isEditing()) {
+            <button class="button button--secondary" type="button" (click)="cancelEdit()">
+              Cancel
+            </button>
+          }
+        </div>
+      </form>
+    </section>
+
+    <section class="card log-card" aria-labelledby="log-heading">
+      <div class="panel-header">
+        <div>
+          <h2 id="log-heading">Attendance log</h2>
+          @if (listReady(); as ready) {
+            <p class="panel-hint tabular">
+              {{ ready.records.length }} {{ ready.records.length === 1 ? 'record' : 'records' }}
+            </p>
+          } @else {
+            <p class="panel-hint">Daily records with correction actions.</p>
+          }
+        </div>
+        <button class="button button--secondary" type="button" (click)="loadList()">
+          <app-icon name="refresh" />
+          Refresh
+        </button>
+      </div>
+
+      @if (listReady(); as ready) {
+        @if (ready.records.length) {
+          <div class="table-scroll">
+            <table class="data-table">
+              <caption class="sr-only">
+                Attendance records
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Employee</th>
+                  <th scope="col">Date</th>
+                  <th scope="col">Check-in</th>
+                  <th scope="col">Check-out</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Remarks</th>
+                  <th scope="col" class="actions-heading">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (record of ready.records; track record.attendanceId) {
+                  <tr>
+                    <th scope="row">
+                      <span class="cell-title">{{ record.employeeName }}</span>
+                      <span class="cell-meta">
+                        <span class="mono">{{ record.employeeCode }}</span> ·
+                        {{ record.departmentName }}
+                      </span>
+                    </th>
+                    <td class="tabular">
+                      <time [attr.datetime]="record.attendanceDate">
+                        {{ record.attendanceDate | date: 'MMM d, y' }}
+                      </time>
+                    </td>
+                    <td class="tabular">{{ displayTime(record.checkIn) }}</td>
+                    <td class="tabular">{{ displayTime(record.checkOut) }}</td>
+                    <td><app-status-badge [status]="record.attendanceStatus" /></td>
+                    <td class="remarks-cell" [title]="record.remarks || ''">
+                      {{ record.remarks || '—' }}
+                    </td>
+                    <td class="actions-cell">
+                      <button
+                        class="icon-button"
+                        type="button"
+                        [attr.aria-label]="'Edit attendance for ' + record.employeeName"
+                        (click)="startEdit(record)"
+                      >
+                        <app-icon name="edit" [size]="17" />
+                      </button>
+                      <button
+                        class="icon-button"
+                        type="button"
+                        [attr.aria-label]="'Delete attendance for ' + record.employeeName"
+                        (click)="askDelete(record)"
+                      >
+                        <app-icon name="trash" [size]="17" />
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="empty-state">
+            <app-icon name="inbox" />
+            No attendance records match these filters.
+          </p>
+        }
+      } @else if (listError(); as message) {
+        <div class="error-panel" role="alert">
+          <div class="error-copy">
+            <span class="error-icon"><app-icon name="alert-circle" [size]="20" /></span>
+            <div>
+              <h3>Attendance log unavailable</h3>
+              <p>{{ message }}</p>
+            </div>
+          </div>
+          <button class="button button--primary" type="button" (click)="loadList()">
+            <app-icon name="refresh" />
+            Try again
+          </button>
+        </div>
+      } @else {
+        <div class="skeleton-list" aria-hidden="true">
+          @for (row of [1, 2, 3, 4, 5]; track row) {
+            <div class="skeleton-row">
+              <span class="skeleton skeleton-name"></span>
+              <span class="skeleton skeleton-date"></span>
+              <span class="skeleton skeleton-pill"></span>
+            </div>
+          }
+        </div>
+      }
+    </section>
+  </div>
+} @else {
+  <div id="monthly-panel" role="tabpanel" aria-label="Employee monthly view">
+    <section class="card toolbar monthly-toolbar" aria-labelledby="monthly-filters-heading">
+      <div class="panel-header compact">
+        <div>
+          <h2 id="monthly-filters-heading">Monthly view</h2>
+          <p class="panel-hint">Attendance, leave balances, and leave history on one screen.</p>
+        </div>
+        @if (employeesError(); as message) {
+          <p class="inline-error" role="alert">{{ message }}</p>
+        }
+      </div>
+
+      <form class="toolbar-grid monthly-grid" [formGroup]="monthlyForm" (change)="loadMonthly()">
+        <div class="field">
+          <label class="form-label" for="monthly-employee">Employee</label>
+          <select class="form-control" id="monthly-employee" formControlName="employeeId">
+            <option value="">Select an employee</option>
+            @for (employee of employees(); track employee.employeeId) {
+              <option [value]="employee.employeeId">{{ employeeLabel(employee) }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="field">
+          <label class="form-label" for="monthly-month">Month</label>
+          <select class="form-control" id="monthly-month" formControlName="month">
+            @for (name of monthNames; track name; let index = $index) {
+              <option [value]="index + 1">{{ name }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="field">
+          <label class="form-label" for="monthly-year">Year</label>
+          <select class="form-control" id="monthly-year" formControlName="year">
+            @for (year of years; track year) {
+              <option [value]="year">{{ year }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="toolbar-actions">
+          <button class="button button--secondary" type="button" (click)="loadMonthly()">
+            <app-icon name="refresh" />
+            Reload
+          </button>
+        </div>
+      </form>
+    </section>
+
+    @if (monthlyState().kind === 'idle') {
+      <section class="card idle-panel">
+        <span class="empty-icon"><app-icon name="user" [size]="24" /></span>
+        <h2>No employee selected</h2>
+        <p>Choose an employee, month, and year to load the monthly attendance and leave summary.</p>
+      </section>
+    } @else if (monthlyState().kind === 'loading') {
+      <section class="metrics" aria-hidden="true">
+        @for (card of [1, 2, 3, 4]; track card) {
+          <div class="card skeleton-card">
+            <span class="skeleton skeleton-label"></span>
+            <span class="skeleton skeleton-value"></span>
+            <span class="skeleton skeleton-caption"></span>
+          </div>
+        }
+      </section>
+      <div class="card skeleton-panel" aria-hidden="true">
+        @for (row of [1, 2, 3, 4, 5]; track row) {
+          <div class="skeleton-row">
+            <span class="skeleton skeleton-name"></span>
+            <span class="skeleton skeleton-date"></span>
+            <span class="skeleton skeleton-pill"></span>
+          </div>
+        }
+      </div>
+    } @else if (monthlyError(); as message) {
+      <section class="card error-panel monthly-error" role="alert">
+        <div class="error-copy">
+          <span class="error-icon"><app-icon name="alert-circle" [size]="20" /></span>
+          <div>
+            <h3>Monthly view unavailable</h3>
+            <p>{{ message }}</p>
+          </div>
+        </div>
+        <button class="button button--primary" type="button" (click)="loadMonthly()">
+          <app-icon name="refresh" />
+          Try again
+        </button>
+      </section>
+    } @else if (monthlyReady(); as data) {
+      <div class="monthly-profile">
+        <div>
+          <p class="eyebrow">Employee summary</p>
+          <h2>{{ data.monthly.employeeName }}</h2>
+          <p class="profile-meta">
+            <span class="mono">{{ data.monthly.employeeCode }}</span>
+            · {{ data.monthly.departmentName }}
+          </p>
+        </div>
+        <p class="period tabular">
+          {{ monthNames[data.monthly.month - 1] }} {{ data.monthly.year }}
+        </p>
+      </div>
+
+      <section class="metrics" aria-label="Monthly attendance totals">
+        <app-kpi-card
+          label="Present Days"
+          [value]="data.monthly.presentDays"
+          [caption]="data.monthly.totalMarked + ' days marked'"
+          icon="check-circle"
+        />
+        <app-kpi-card
+          label="Absent Days"
+          [value]="data.monthly.absentDays"
+          caption="Unplanned absences"
+          icon="x-circle"
+        />
+        <app-kpi-card
+          label="Half / Late Days"
+          [value]="data.monthly.halfDays + data.monthly.lateDays"
+          [caption]="data.monthly.halfDays + ' half · ' + data.monthly.lateDays + ' late'"
+          icon="clock"
+        />
+        <app-kpi-card
+          label="On Leave Days"
+          [value]="data.monthly.onLeaveDays"
+          caption="Marked as on leave"
+          icon="calendar-off"
+        />
+      </section>
+
+      <div class="monthly-layout">
+        <section class="card monthly-attendance" aria-labelledby="monthly-attendance-heading">
+          <div class="panel-header">
+            <div>
+              <h2 id="monthly-attendance-heading">Monthly attendance</h2>
+              <p class="panel-hint tabular">
+                {{ data.monthly.records.length }}
+                {{ data.monthly.records.length === 1 ? 'record' : 'records' }}
+              </p>
+            </div>
+          </div>
+
+          @if (data.monthly.records.length) {
+            <div class="table-scroll monthly-table-scroll">
+              <table class="data-table compact-table">
+                <caption class="sr-only">
+                  Monthly attendance records
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Date</th>
+                    <th scope="col">Check-in</th>
+                    <th scope="col">Check-out</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Remarks</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (record of data.monthly.records; track record.attendanceId) {
+                    <tr>
+                      <th scope="row" class="tabular">
+                        <time [attr.datetime]="record.attendanceDate">
+                          {{ record.attendanceDate | date: 'EEE, MMM d' }}
+                        </time>
+                      </th>
+                      <td class="tabular">{{ displayTime(record.checkIn) }}</td>
+                      <td class="tabular">{{ displayTime(record.checkOut) }}</td>
+                      <td><app-status-badge [status]="record.attendanceStatus" /></td>
+                      <td class="remarks-cell" [title]="record.remarks || ''">
+                        {{ record.remarks || '—' }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <p class="empty-state">
+              <app-icon name="calendar" />
+              No attendance marked for this month.
+            </p>
+          }
+        </section>
+
+        <div class="side-stack">
+          <section class="card" aria-labelledby="leave-balance-heading">
+            <div class="panel-header">
+              <div>
+                <h2 id="leave-balance-heading">Leave balance</h2>
+                <p class="panel-hint">Approved usage for {{ data.summary.year }}</p>
+              </div>
+            </div>
+
+            @if (data.summary.leaveBalances.length) {
+              <div class="table-scroll">
+                <table class="data-table compact-table balance-table">
+                  <caption class="sr-only">
+                    Leave balances
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Leave type</th>
+                      <th scope="col" class="numeric">Quota</th>
+                      <th scope="col" class="numeric">Used</th>
+                      <th scope="col" class="numeric">Remaining</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (balance of data.summary.leaveBalances; track balance.leaveTypeId) {
+                      <tr>
+                        <th scope="row">
+                          <span class="cell-title">{{ balance.leaveName }}</span>
+                          <span class="cell-meta mono">{{ balance.leaveCode }}</span>
+                        </th>
+                        <td class="numeric tabular">{{ balance.annualQuota }}</td>
+                        <td class="numeric tabular">{{ balance.usedDays }}</td>
+                        <td class="numeric tabular strong">{{ balance.remainingDays }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <p class="empty-state"><app-icon name="tag" /> No leave types configured.</p>
+            }
+          </section>
+
+          <section class="card" aria-labelledby="leave-history-heading">
+            <div class="panel-header">
+              <div>
+                <h2 id="leave-history-heading">Leave history</h2>
+                <p class="panel-hint">Most recent requests</p>
+              </div>
+            </div>
+
+            @if (data.summary.recentLeaves.length) {
+              <ul class="history-list" role="list">
+                @for (leave of data.summary.recentLeaves; track leave.leaveRequestId) {
+                  <li class="history-row">
+                    <div>
+                      <span class="cell-title">{{ leave.leaveName }}</span>
+                      <span class="cell-meta tabular">
+                        <time [attr.datetime]="leave.fromDate">{{
+                          leave.fromDate | date: 'MMM d'
+                        }}</time>
+                        @if (leave.fromDate !== leave.toDate) {
+                          –
+                          <time [attr.datetime]="leave.toDate">{{
+                            leave.toDate | date: 'MMM d'
+                          }}</time>
+                        }
+                        · {{ leave.totalDays }} {{ leave.totalDays === 1 ? 'day' : 'days' }}
+                      </span>
+                    </div>
+                    <app-status-badge [status]="leave.status" />
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="empty-state"><app-icon name="file-text" /> No leave requests recorded.</p>
+            }
+          </section>
+        </div>
+      </div>
+    }
+  </div>
+}
+
+@if (deleteTarget(); as target) {
+  <app-confirm-dialog
+    [open]="true"
+    title="Delete attendance record?"
+    [message]="
+      'Remove the ' +
+      target.attendanceStatus +
+      ' record for ' +
+      target.employeeName +
+      ' on ' +
+      target.attendanceDate +
+      '?'
+    "
+    confirmLabel="Delete"
+    [busy]="deleteBusy()"
+    (confirm)="confirmDelete()"
+    (cancel)="cancelDelete()"
+  />
+}
