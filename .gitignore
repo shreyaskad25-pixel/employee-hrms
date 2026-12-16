@@ -25,3 +25,8 @@ frontend/coverage/
 
 # Codex / temp artifacts
 .codex_result*.txt
+
+# Python / Matplotlib generated output
+analytics/output/
+**/__pycache__/
+*.pyc

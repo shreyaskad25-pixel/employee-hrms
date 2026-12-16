@@ -56,6 +56,13 @@ const pages: NavigationRoute[] = [
     loadComponent: () =>
       import('./features/attendance/attendance.component').then((page) => page.AttendanceComponent),
   },
+  {
+    path: 'analytics',
+    title: 'Analytics',
+    icon: 'bar-chart',
+    loadComponent: () =>
+      import('./features/analytics/analytics.component').then((page) => page.AnalyticsComponent),
+  },
 ];
 
 export const navigationItems = pages.map(({ path, title, icon }) => ({

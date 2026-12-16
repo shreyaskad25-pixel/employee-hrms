@@ -202,3 +202,53 @@ export interface DashboardSummaryResponse {
   recentPendingLeaves: LeaveRequestResponse[];
   recentAttendance: AttendanceResponse[];
 }
+
+export type AnalyticsChartKey =
+  'department-headcount' | 'attendance-trend' | 'leave-status' | 'leave-utilization';
+
+export interface DepartmentHeadcountRow {
+  departmentCode: string;
+  departmentName: string;
+  activeCount: number;
+  inactiveCount: number;
+}
+
+export interface DailyAttendanceRow {
+  date: string;
+  present: number;
+  late: number;
+  halfDay: number;
+  onLeave: number;
+  absent: number;
+  total: number;
+}
+
+export interface LeaveStatusRow {
+  status: string;
+  requestCount: number;
+  totalDays: number;
+}
+
+export interface LeaveUtilizationRow {
+  leaveCode: string;
+  leaveName: string;
+  annualQuotaPerEmployee: number;
+  approvedDays: number;
+  pendingDays: number;
+  requestCount: number;
+}
+
+export interface AnalyticsOverviewResponse {
+  year: number;
+  month: number;
+  totalEmployees: number;
+  activeEmployees: number;
+  totalLeaveRequests: number;
+  totalLeaveDaysRequested: number;
+  attendanceRecordsInMonth: number;
+  attendanceRatePercent: number;
+  departmentBreakdown: DepartmentHeadcountRow[];
+  attendanceDailyTrend: DailyAttendanceRow[];
+  leaveStatusBreakdown: LeaveStatusRow[];
+  leaveTypeUtilization: LeaveUtilizationRow[];
+}

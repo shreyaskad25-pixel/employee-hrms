@@ -2,6 +2,8 @@ package com.company.hr;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.matchesPattern;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
@@ -328,6 +330,46 @@ class LeaveAttendanceApiApplicationTests {
                     .andExpect(status().isOk())
                     .andExpect(header().string("Access-Control-Allow-Origin", origin));
         }
+    }
+
+    @Test
+    void returnsAnalyticsOverviewAndRendersMatplotlibCharts() throws Exception {
+        long dept = createDepartment("ENG", "Engineering");
+        long emp = createEmployee(dept, "EMP-001");
+        long type = createLeaveType(18);
+        long leaveId = createLeave(emp, type, "2026-12-10", "2026-12-12");
+        review(leaveId, "APPROVED").andExpect(status().isOk());
+        recordAttendance(emp, "2026-12-07", "PRESENT");
+
+        mvc.perform(get("/api/analytics/overview").param("year", "2026").param("month", "12"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalEmployees").value(1))
+                .andExpect(jsonPath("$.activeEmployees").value(1))
+                .andExpect(jsonPath("$.totalLeaveRequests").value(1))
+                .andExpect(jsonPath("$.totalLeaveDaysRequested").value(3))
+                .andExpect(jsonPath("$.attendanceRecordsInMonth").value(1))
+                .andExpect(jsonPath("$.attendanceRatePercent").value(100.0))
+                .andExpect(jsonPath("$.departmentBreakdown", hasSize(1)))
+                .andExpect(jsonPath("$.attendanceDailyTrend", hasSize(1)));
+
+        for (String chartKey : new String[]{
+                "department-headcount", "attendance-trend", "leave-status", "leave-utilization"}) {
+            MvcResult res = mvc.perform(get("/api/analytics/charts/{chartKey}", chartKey)
+                            .param("year", "2026").param("month", "12"))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Content-Type", MediaType.IMAGE_PNG_VALUE))
+                    .andReturn();
+            byte[] png = res.getResponse().getContentAsByteArray();
+            assertTrue(png.length > 500, "Expected non-empty PNG for " + chartKey);
+            assertEquals((byte) 0x89, png[0]);
+            assertEquals((byte) 'P', png[1]);
+            assertEquals((byte) 'N', png[2]);
+            assertEquals((byte) 'G', png[3]);
+        }
+
+        mvc.perform(get("/api/analytics/charts/invalid-chart"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.chart").isString());
     }
 
     private long createDepartment(String code, String name) throws Exception {

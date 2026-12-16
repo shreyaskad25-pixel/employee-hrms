@@ -34,6 +34,7 @@ describe('App', () => {
       '/leave-types',
       '/leave-requests',
       '/attendance',
+      '/analytics',
     ]);
     expect(shell.querySelector('.skip-link')?.getAttribute('href')).toBe('#main-content');
     expect(shell.querySelector('main#main-content')?.getAttribute('tabindex')).toBe('-1');

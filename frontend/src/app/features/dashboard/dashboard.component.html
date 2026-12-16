@@ -96,6 +96,9 @@
       <section class="card headcount-panel" aria-labelledby="headcount-heading">
         <div class="panel-header">
           <h2 id="headcount-heading">Department headcount</h2>
+          <a class="panel-link" routerLink="/analytics">
+            Matplotlib charts <app-icon name="arrow-right" [size]="15" />
+          </a>
         </div>
         @let rows = departmentRows();
         @if (rows.length) {

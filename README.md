@@ -6,6 +6,7 @@ A monochrome HR administration app for departments, employees, leave types, leav
 
 - **Frontend:** Angular 21 standalone components, Signals, RxJS, Reactive Forms, TypeScript, pure CSS.
 - **Backend:** Java 21, Spring Boot, Spring MVC, Spring Data JPA, Bean Validation.
+- **Analytics:** Python 3 + Matplotlib (`analytics/generate_charts.py`) invoked by Spring Boot for live monochrome PNG/SVG charts.
 - **Database:** MySQL 8.0 InnoDB with exactly five persistent entities.
 - **DevOps:** Docker Compose for MySQL; Postman v2.1 collection for API smoke testing.
 
@@ -122,6 +123,7 @@ All foreign keys are required. Optional fields are `phone`, `location`, `descrip
 | Leave Requests | `GET/POST /api/leave-requests`, `GET/PUT/DELETE /{id}`, `PATCH /{id}/status` | Rejects overlap and quota breaches; enforces valid status transitions; `APPROVED` cannot be deleted. |
 | Attendance | `GET/POST /api/attendance`, `GET/PUT/DELETE /{id}`, `GET /api/attendance/monthly?employeeId=&year=&month=` | Rejects duplicate `(employeeId, attendanceDate)` with `409`; check-out before check-in is `400`. |
 | Dashboard | `GET /api/dashboard/summary?date=` | Headcount, pending leaves, and attendance totals. |
+| Analytics (Matplotlib) | `GET /api/analytics/overview?year=&month=`, `GET /api/analytics/charts/{chartKey}?year=&month=&format=png\|svg` | Live monochrome Matplotlib charts (`department-headcount`, `attendance-trend`, `leave-status`, `leave-utilization`). |
 
 Errors use `{ timestamp, status, error, message, path, fieldErrors }`. The UI surfaces `409 Conflict` messages in both the form error summary and toast.
 
