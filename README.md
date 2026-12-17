@@ -52,6 +52,15 @@ npm start
 
 Open `http://localhost:4200`. The Angular dev server proxies `/api` to `http://localhost:8080`.
 
+### 4. Deploy to Render
+
+The root `Dockerfile` and `render.yaml` bundle the Angular UI, Spring Boot API, and Python Matplotlib renderer into one Web Service container:
+
+1. Host a MySQL 8 database (e.g., Aiven, TiDB Cloud, Railway, or a Render Private Service) and import `database/schema.sql` + `database/sample-data.sql`.
+2. In Render, create a **Web Service** from this repository (Runtime: **Docker**).
+3. Set `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` in Render **Environment Variables** (plus `JPA_DDL_AUTO=update`).
+4. Deploy — Render builds `Dockerfile` and serves Angular, `/api/*`, and Matplotlib charts on one URL.
+
 ## Data Model
 
 ```mermaid

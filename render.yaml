@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: employee-hrms
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/dashboard/summary
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: JPA_DDL_AUTO
+        value: update
+      - key: ALLOWED_ORIGINS
+        value: http://localhost:4200,http://127.0.0.1:4200

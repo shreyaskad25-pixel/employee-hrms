@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -370,6 +371,15 @@ class LeaveAttendanceApiApplicationTests {
         mvc.perform(get("/api/analytics/charts/invalid-chart"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors.chart").isString());
+    }
+
+    @Test
+    void forwardsAngularRoutesToIndexHtml() throws Exception {
+        for (String route : new String[]{"/dashboard", "/employees", "/analytics"}) {
+            mvc.perform(get(route))
+                    .andExpect(status().isOk())
+                    .andExpect(forwardedUrl("/index.html"));
+        }
     }
 
     private long createDepartment(String code, String name) throws Exception {

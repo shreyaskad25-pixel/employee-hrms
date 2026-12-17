@@ -1,3 +1,6 @@
+server:
+  port: ${PORT:8080}
+
 spring:
   application:
     name: leave-attendance-api
@@ -14,3 +17,10 @@ spring:
     datatype:
       datetime:
         write-dates-as-timestamps: false
+
+analytics:
+  python-bin: ${ANALYTICS_PYTHON_BIN:}
+  script-path: ${ANALYTICS_SCRIPT_PATH:}
+
+cors:
+  allowed-origins: ${ALLOWED_ORIGINS:http://localhost:4200,http://127.0.0.1:4200}
