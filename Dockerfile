@@ -40,8 +40,11 @@ ENV PATH="/opt/venv/bin:$PATH" \
     ANALYTICS_PYTHON_BIN="/opt/venv/bin/python" \
     ANALYTICS_SCRIPT_PATH="/app/analytics/generate_charts.py" \
     MPLCONFIGDIR="/tmp/matplotlib" \
+    OMP_NUM_THREADS="1" \
+    OPENBLAS_NUM_THREADS="1" \
+    MALLOC_ARENA_MAX="2" \
     PORT="8080"
 
 EXPOSE 8080
 
-ENTRYPOINT ["sh", "-c", "exec java -XX:MaxRAMPercentage=75.0 -jar /app/app.jar"]
+ENTRYPOINT ["sh", "-c", "exec java -Xms96m -Xmx224m -XX:MaxMetaspaceSize=96m -XX:+UseSerialGC -jar /app/app.jar"]

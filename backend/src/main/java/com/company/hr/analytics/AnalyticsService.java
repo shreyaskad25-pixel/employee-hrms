@@ -32,6 +32,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
@@ -48,6 +50,13 @@ public class AnalyticsService {
             "leave-status",
             "leave-utilization");
     private static final Set<String> SUPPORTED_FORMATS = Set.of("png", "svg");
+    private static final int MAX_CACHE_ENTRIES = 24;
+
+    private final Semaphore renderLock = new Semaphore(1, true);
+    private final Map<ChartCacheKey, byte[]> chartCache = new ConcurrentHashMap<>();
+
+    private record ChartCacheKey(String chartKey, String format, AnalyticsOverviewResponse overview) {
+    }
 
     private final DepartmentRepository departments;
     private final EmployeeRepository employees;
@@ -202,9 +211,36 @@ public class AnalyticsService {
         }
 
         AnalyticsOverviewResponse overview = getOverview(year, month);
+        ChartCacheKey cacheKey = new ChartCacheKey(chartKey, fmt, overview);
+        byte[] cached = chartCache.get(cacheKey);
+        if (cached != null) {
+            return cached;
+        }
+
         String jsonPayload = objectMapper.writeValueAsString(overview);
         Path scriptPath = resolveScriptPath();
-        return invokeMatplotlib(scriptPath, chartKey, fmt, jsonPayload);
+        byte[] rendered = invokeMatplotlibSerialized(scriptPath, chartKey, fmt, jsonPayload);
+        if (chartCache.size() >= MAX_CACHE_ENTRIES) {
+            chartCache.clear();
+        }
+        chartCache.put(cacheKey, rendered);
+        return rendered;
+    }
+
+    private byte[] invokeMatplotlibSerialized(Path scriptPath, String chartKey, String format, String jsonPayload) {
+        try {
+            if (!renderLock.tryAcquire(30, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Chart renderer is busy. Please retry.");
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Matplotlib rendering was interrupted.", interrupted);
+        }
+        try {
+            return invokeMatplotlib(scriptPath, chartKey, format, jsonPayload);
+        } finally {
+            renderLock.release();
+        }
     }
 
     private Path resolveScriptPath() {

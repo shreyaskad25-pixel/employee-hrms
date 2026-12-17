@@ -363,15 +363,16 @@ def render_chart_bytes(chart_key: str, data: dict[str, Any], fmt: str = "png") -
         raise ValueError(f"Unsupported chart '{chart_key}'. Expected one of: {', '.join(CHART_KEYS)}")
 
     configure_style()
-    fig, ax = plt.subplots(figsize=(6.8, 4.1), dpi=220)
+    fig, ax = plt.subplots(figsize=(6.8, 4.1), dpi=150)
     try:
         RENDERERS[chart_key](ax, data)
         fig.tight_layout(pad=1.35)
         buf = io.BytesIO()
-        fig.savefig(buf, format=fmt, dpi=220, bbox_inches="tight")
+        fig.savefig(buf, format=fmt, dpi=150, bbox_inches="tight")
         return buf.getvalue()
     finally:
         plt.close(fig)
+        plt.close("all")
 
 
 def demo_payload() -> dict[str, Any]:

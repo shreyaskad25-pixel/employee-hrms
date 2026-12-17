@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { DomSanitizer, type SafeUrl } from '@angular/platform-browser';
-import { forkJoin } from 'rxjs';
+import { Subject, catchError, concatMap, from, map, of, takeUntil } from 'rxjs';
 import type { AnalyticsChartKey, AnalyticsOverviewResponse } from '../../core/models/hr.models';
 import { parseApiError } from '../../core/services/api-error.util';
 import { AnalyticsService } from '../../core/services/analytics.service';
@@ -85,6 +85,7 @@ export class AnalyticsComponent {
 
   private readonly now = new Date();
   private readonly objectUrls = new Map<AnalyticsChartKey, string>();
+  private readonly cancelLoad$ = new Subject<void>();
 
   protected readonly charts = CHART_CARDS;
   protected readonly months = MONTHS;
@@ -109,7 +110,11 @@ export class AnalyticsComponent {
   });
 
   constructor() {
-    this.destroyRef.onDestroy(() => this.revokeAllUrls());
+    this.destroyRef.onDestroy(() => {
+      this.cancelLoad$.next();
+      this.cancelLoad$.complete();
+      this.revokeAllUrls();
+    });
     this.loadAll();
   }
 
@@ -154,39 +159,48 @@ export class AnalyticsComponent {
   protected loadAll(): void {
     const y = this.year();
     const m = this.month();
+    this.cancelLoad$.next();
     this.overviewLoading.set(true);
     this.overviewError.set(null);
     this.revokeAllUrls();
     this.chartStates.set(this.createLoadingMap());
 
-    this.analytics.getOverview(y, m).subscribe({
-      next: (summary) => {
-        this.overview.set(summary);
-        this.overviewLoading.set(false);
-      },
-      error: (err: unknown) => {
-        this.overviewError.set(parseApiError(err).message);
-        this.overviewLoading.set(false);
-      },
-    });
+    this.analytics
+      .getOverview(y, m)
+      .pipe(takeUntil(this.cancelLoad$))
+      .subscribe({
+        next: (summary) => {
+          this.overview.set(summary);
+          this.overviewLoading.set(false);
+        },
+        error: (err: unknown) => {
+          this.overviewError.set(parseApiError(err).message);
+          this.overviewLoading.set(false);
+        },
+      });
 
-    forkJoin({
-      'department-headcount': this.analytics.getChartBlob('department-headcount', y, m, 'png'),
-      'attendance-trend': this.analytics.getChartBlob('attendance-trend', y, m, 'png'),
-      'leave-status': this.analytics.getChartBlob('leave-status', y, m, 'png'),
-      'leave-utilization': this.analytics.getChartBlob('leave-utilization', y, m, 'png'),
-    }).subscribe({
-      next: (blobs) => {
-        for (const meta of CHART_CARDS) {
-          this.applyChartBlob(meta.key, blobs[meta.key]);
+    from(CHART_CARDS)
+      .pipe(
+        takeUntil(this.cancelLoad$),
+        concatMap((meta) =>
+          this.analytics.getChartBlob(meta.key, y, m, 'png').pipe(
+            map((blob) => ({ key: meta.key, blob, error: null as string | null })),
+            catchError((err: unknown) =>
+              of({ key: meta.key, blob: null as Blob | null, error: parseApiError(err).message }),
+            ),
+          ),
+        ),
+      )
+      .subscribe((result) => {
+        if (result.blob) {
+          this.applyChartBlob(result.key, result.blob);
+        } else {
+          this.setChartState(result.key, {
+            status: 'error',
+            error: result.error || 'Could not render Matplotlib chart.',
+          });
         }
-      },
-      error: () => {
-        for (const meta of CHART_CARDS) {
-          this.reloadChart(meta.key);
-        }
-      },
-    });
+      });
   }
 
   private applyChartBlob(key: AnalyticsChartKey, blob: Blob): void {
